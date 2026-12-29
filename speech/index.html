@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>READ &amp; TALK Home Study 음성인식 시험</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Roboto:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light;--green:#193E33;--icon:#457B62;--ink:#111;--sub:#5C5C5C;--line:#E1E0DA;--bg:#F8F7F2;--tint:#EAF0EC;--soft:#DCE8DF;--warn:#9A3B2E}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Roboto,"Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--icon);outline-offset:2px}
+[hidden]{display:none!important}
+h1,h2,p,ul{margin:0;padding:0}
+header{background:var(--green);color:#fff}
+.in{width:100%;max-width:620px;margin:0 auto;padding:0 18px}
+header .in{padding-top:12px;padding-bottom:14px}
+header p{font-size:15px;color:var(--soft)}
+header h1{font-size:22px;line-height:1.3}
+main{padding-top:14px!important;padding-bottom:200px!important}
+.note{border-radius:12px;padding:12px 14px;margin-bottom:12px;background:var(--tint);font-size:16px}
+.note.bad{background:#F6E9E6;color:var(--warn)}
+.pos{display:flex;justify-content:space-between;align-items:center;color:var(--sub);font-size:16px;margin-bottom:8px}
+.card{background:#fff;border:2px solid var(--line);border-radius:16px;padding:20px 18px}
+#en{font-size:28px;line-height:1.4;font-weight:500}
+#en .miss,#en .sub{color:var(--warn);text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
+#ko{color:var(--sub);font-size:18px;margin-top:8px}
+.row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+.btn{min-height:50px;padding:6px 16px;border:2px solid var(--line);border-radius:14px;background:#fff;font-weight:500;flex:1 1 0}
+.btn.go{background:var(--green);border-color:var(--green);color:#fff}
+.btn[aria-pressed=true]{border-color:var(--icon);background:var(--tint)}
+#out{margin-top:14px}
+#msg{font-size:20px;font-weight:700}
+#msg.ok{color:var(--icon)}#msg.no{color:var(--warn)}
+#heard{margin-top:4px;font-size:18px}
+#why{color:var(--sub);font-size:16px}
+#judge{margin-top:12px;border-top:2px solid var(--line);padding-top:12px}
+#judge p{font-size:16px}
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:2px solid var(--line);padding:12px 0 calc(14px + env(safe-area-inset-bottom))}
+#dots{display:flex;align-items:center;justify-content:center;gap:9px;margin-bottom:10px;font-size:16px;color:var(--sub)}
+#dots i{width:22px;height:22px;border:2px solid var(--icon);border-radius:50%;display:grid;place-items:center}
+#dots i.on{background:var(--icon)}
+#dots i.on:after{content:"";width:9px;height:5px;border:solid #fff;border-width:0 0 2.5px 2.5px;transform:rotate(-45deg) translate(1px,-1px)}
+#dots span{margin-left:4px}
+.ctl{display:flex;gap:10px;align-items:stretch}
+#mic{flex:1;min-height:72px;border:0;border-radius:18px;background:var(--green);color:#fff;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px}
+#mic svg{width:30px;height:30px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#mic.on{background:var(--warn)}
+#next{flex:0 0 104px}
+details{margin-top:16px}
+summary{color:var(--sub);cursor:pointer;min-height:44px;display:flex;align-items:center}
+label{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:54px}
+select{height:46px;border:2px solid var(--line);border-radius:10px;background:#fff;padding:0 8px;font-size:16px}
+#report h2{font-size:24px;margin-bottom:10px}
+#report dl{display:grid;grid-template-columns:1fr auto;gap:8px 14px;margin:0}
+#report dd{margin:0;font-weight:700;text-align:right}
+textarea{width:100%;height:150px;margin-top:14px;border:2px solid var(--line);border-radius:12px;padding:10px;font:14px/1.45 Roboto,"Noto Sans KR",sans-serif;background:#fff;color:var(--ink)}
+</style>
+</head>
+<body>
+<header><div class="in"><p>READ &amp; TALK Reading Lab</p><h1>Home Study 음성인식 시험</h1></div></header>
+<main class="in">
+  <div id="env" class="note" role="status"></div>
+  <div id="study">
+    <div class="pos"><span id="no"></span><button class="btn" id="toReport" style="flex:none">결과 보기</button></div>
+    <div class="card">
+      <p id="en" lang="en"></p><p id="ko"></p>
+      <div class="row"><button class="btn" id="play">듣기</button><button class="btn" id="slow">천천히 듣기</button></div>
+    </div>
+    <div id="out" class="card" hidden aria-live="polite">
+      <p id="msg"></p><p id="heard"></p><p id="why"></p>
+      <div id="judge"><p>앱의 판정이 맞았나요?</p><div class="row" style="margin-top:8px"><button class="btn" data-j="o">맞아요</button><button class="btn" data-j="x">틀려요</button></div></div>
+    </div>
+    <details><summary>시험 설정</summary><div class="card">
+      <label>성공해야 하는 횟수<select id="need"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></label>
+      <label>통과 기준<select id="tol"><option value="0">모든 단어가 맞아야</option><option value="1">한 단어까지 봐주기</option></select></label>
+      <label>성공 효과음<select id="snd"><option value="1">켜기</option><option value="0">끄기</option></select></label>
+    </div></details>
+    <p id="why2" class="pos" style="margin-top:12px;display:block">이 페이지는 목소리를 저장하지 않아요. 다만 소리를 글자로 바꾸는 동안 브라우저가 목소리를 구글이나 애플 서버로 보낼 수 있어요.</p>
+  </div>
+  <div id="report" hidden>
+    <h2>시험 결과</h2><div class="card"><dl id="sum"></dl></div>
+    <textarea id="txt" readonly aria-label="자세한 결과"></textarea>
+    <div class="row"><button class="btn go" id="copy">결과 복사</button><button class="btn" id="back">계속하기</button></div>
+  </div>
+</main>
+<div class="bar" id="bar"><div class="in"><div id="dots"></div><div class="ctl">
+  <button id="mic"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="micT">눌러서 읽기</span></button>
+  <button class="btn" id="next">다음 문장</button></div></div></div>
+<script>
+/* ---------- 문장 (시험용으로 새로 쓴 문장) ---------- */
+var S=[
+["My brother goes to school by bus.","내 남동생은 버스를 타고 학교에 간다."],
+["She doesn't like cold weather.","그녀는 추운 날씨를 좋아하지 않는다."],
+["There are two cats under the table.","탁자 아래에 고양이 두 마리가 있다."],
+["I was reading a book when you called.","네가 전화했을 때 나는 책을 읽고 있었다."],
+["We have lived here for ten years.","우리는 여기에서 10년 동안 살아왔다."],
+["He is taller than his father.","그는 아버지보다 키가 더 크다."],
+["Would you like something to drink?","마실 것 좀 드릴까요?"],
+["If it rains tomorrow, we will stay home.","내일 비가 오면 우리는 집에 있을 것이다."]];
+
+/* ---------- 비교 ---------- */
+var NUM='zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
+var SAME={};[['there','their'],['to','too','two'],['for','four'],['here','hear'],['no','know'],['by','buy','bye'],['right','write'],['eight','ate'],['one','won'],['see','sea'],['red','read'],['where','wear'],['through','threw'],['meet','meat'],['week','weak'],['son','sun'],['new','knew'],['would','wood'],['than','then']].forEach(function(g){g.forEach(function(w){SAME[w]=g[0]})});
+delete SAME.than;delete SAME.then;
+var FIX={"can't":['can not'],"cannot":['can not'],"won't":['will not'],"shan't":['shall not'],"let's":['let us'],"i'm":['i am']};
+function forms(w){
+  if(FIX[w])return FIX[w];
+  var m;
+  if(m=w.match(/^(.+)n't$/))return [m[1]+' not'];
+  if(m=w.match(/^(.+)'(re|ve|ll)$/))return [m[1]+' '+{re:'are',ve:'have',ll:'will'}[m[2]]];
+  if(m=w.match(/^(.+)'d$/))return [m[1]+' would',m[1]+' had'];
+  if(m=w.match(/^(it|he|she|that|there|here|what|who|where|how)'s$/))return [m[1]+' is',m[1]+' has'];
+  return [w];
+}
+/* 글 → 가능한 낱말 배열들. 각 낱말은 원래 몇 번째 낱말이었는지를 기억 */
+function variants(text){
+  var raw=text.split(/\s+/).filter(Boolean),out=[[]];
+  raw.forEach(function(r,i){
+    var w=r.toLowerCase().replace(/[\u2018\u2019\u02bc]/g,"'").replace(/[^a-z0-9']/g,'').replace(/^'+|'+$/g,'');
+    if(!w||/^(um+|uh+|hmm+|er)$/.test(w))return;
+    if(/^\d+$/.test(w)&&NUM[+w])w=NUM[+w];
+    var f=forms(w),n=[];
+    out.forEach(function(o){f.forEach(function(x){if(n.length<16)n.push(o.concat(x.split(' ').map(function(t){return{t:SAME[t]||t,s:t,i:i}})))})});
+    out=n;
+  });
+  return out;
+}
+function align(a,b){
+  var n=a.length,m=b.length,d=[],i,j;
+  for(i=0;i<=n;i++){d[i]=[i];for(j=1;j<=m;j++)d[i][j]=i?Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1].t===b[j-1].t?0:1)):j}
+  var bad={},extra=[],hit=0,last=-1;i=n;j=m;
+  while(i||j){
+    if(i&&j&&a[i-1].t===b[j-1].t&&d[i][j]===d[i-1][j-1]){hit++;if(last<0)last=i-1;i--;j--}
+    else if(i&&j&&d[i][j]===d[i-1][j-1]+1){bad[a[i-1].i]={k:'sub',h:b[j-1].s};i--;j--}
+    else if(i&&d[i][j]===d[i-1][j]+1){if(!bad[a[i-1].i])bad[a[i-1].i]={k:'miss'};i--}
+    else{extra.unshift(b[j-1].s);j--}
+  }
+  return{dist:d[n][m],bad:bad,extra:extra,hit:hit,n:n,heard:m,last:last};
+}
+/* 더듬어서 같은 낱말을 두 번 말한 것은 한 번으로 */
+function calm(b,a){
+  var dbl={};for(var k=1;k<a.length;k++)if(a[k].t===a[k-1].t)dbl[a[k].t]=1;
+  return b.filter(function(x,i){return !(i&&b[i-1].t===x.t&&!dbl[x.t])});
+}
+function compare(target,list){
+  var best=null;
+  variants(target).forEach(function(a){list.forEach(function(h){variants(h).forEach(function(b0){
+    var r=align(a,calm(b0,a));r.text=h;if(!best||r.dist<best.dist)best=r;
+  })})});
+  /* 앞부분은 다 맞았는데 뒤가 통째로 없으면 '중간에 끊김' */
+  best.cut=best.dist>=2&&best.hit>0&&best.hit===best.heard&&best.last===best.hit-1;
+  return best;
+}
+
+/* ---------- 기기 확인 ---------- */
+var $=function(i){return document.getElementById(i)},ua=navigator.userAgent;
+var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+var ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+var inapp=(ua.match(/KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i)||[])[0];
+var br=inapp?inapp+' 안의 브라우저':/SamsungBrowser/.test(ua)?'삼성 인터넷':/EdgA?|EdgiOS/.test(ua)?'엣지':/CriOS/.test(ua)?'아이폰 크롬':/Firefox|FxiOS/.test(ua)?'파이어폭스':/Chrome/.test(ua)?'크롬':/Safari/.test(ua)?'사파리':'알 수 없는 브라우저';
+var dev=ios?(/iPhone/.test(ua)?'아이폰':'아이패드'):/Android/.test(ua)?'안드로이드':'컴퓨터';
+var framed=window.top!==window.self;
+function policy(){try{var p=document.permissionsPolicy||document.featurePolicy;return p?p.allowsFeature('microphone'):null}catch(e){return null}}
+var good=ios?'사파리':'크롬';
+function env(t,bad){$('env').textContent=t;$('env').className='note'+(bad?' bad':'')}
+if(inapp)env('카카오톡 같은 앱 안에서는 음성인식이 안 될 수 있어요. 주소를 복사해서 '+good+'에서 열어 주세요.',1);
+else if(!SR)env('이 브라우저('+br+')는 음성인식이 안 돼요. '+good+'에서 열어 주세요.',1);
+else if(policy()===false)env('이 주소에서는 마이크가 막혀 있어요.',1);
+else env(dev+' · '+br+' — 음성인식 기능이 있어요. 아래 초록 버튼을 누르고 읽어 보세요.');
+
+/* ---------- 소리 ---------- */
+var ac;
+function audio(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state!=='running')ac.resume()}catch(e){}}
+function ding(){
+  if($('snd').value==='0'||!ac)return;
+  try{ac.resume();[[1318.5,0],[1046.5,.22]].forEach(function(n){var o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+.05+n[1];
+    o.frequency.value=n[0];g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.35,t+.01);g.gain.exponentialRampToValueAtTime(.001,t+.55);
+    o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.6)})}catch(e){}
+}
+function voice(){
+  var v=(window.speechSynthesis?speechSynthesis.getVoices():[]).filter(function(x){return /^en[-_]US/i.test(x.lang)});
+  return v.filter(function(x){return /Samantha|Google US English|Ava|Aria/i.test(x.name)})[0]||v[0]||null;
+}
+if(window.speechSynthesis)speechSynthesis.getVoices();
+var utter;
+function say(rate){
+  if(!window.speechSynthesis){show('no','이 기기에서는 소리 듣기가 안 돼요','','',0);return}
+  if(R)stop(true);
+  speechSynthesis.cancel();utter=new SpeechSynthesisUtterance(S[cur][0]);utter.lang='en-US';utter.rate=rate;var v=voice();if(v)utter.voice=v;
+  L.tts=v?v.name:'목소리 이름 없음';
+  utter.onerror=function(e){if(e.error!=='canceled'&&e.error!=='interrupted')L.ttsErr=e.error};
+  speechSynthesis.speak(utter);
+}
+
+/* ---------- 상태 ---------- */
+var cur=0,wins=S.map(function(){return 0}),R=null,L={tries:[],errs:{},tts:'',t0:Date.now()},lastTry=null;
+function draw(bad){
+  $('no').textContent='문장 '+(cur+1)+' / '+S.length;
+  var en=$('en');en.textContent='';
+  S[cur][0].split(' ').forEach(function(w,i){if(i)en.append(' ');var s=document.createElement('span');s.textContent=w;if(bad&&bad[i])s.className=bad[i].k;en.append(s)});
+  $('ko').textContent=S[cur][1];
+  var n=+$('need').value,k=Math.min(wins[cur],n),h='';for(var i=0;i<n;i++)h+='<i class="'+(i<k?'on':'')+'"></i>';
+  $('dots').innerHTML=h+'<span>'+k+'/'+n+'회 성공</span>';
+  $('next').textContent=cur===S.length-1?'결과 보기':'다음 문장';
+  $('next').className='btn'+(k>=n?' go':'');
+}
+function show(c,m,h,w,j){$('out').hidden=false;$('msg').className=c;$('msg').textContent=m;$('heard').textContent=h;$('why').textContent=w;$('judge').hidden=!j;
+  document.querySelectorAll('[data-j]').forEach(function(b){b.setAttribute('aria-pressed','false')})}
+function micUI(on){$('mic').className=on?'on':'';$('micT').textContent=on?'듣고 있어요 · 끝내기':'눌러서 읽기'}
+
+/* ---------- 음성인식 ---------- */
+var ERR={
+ 'not-allowed':['마이크가 허용되지 않았어요','브라우저가 마이크를 써도 되냐고 물으면 "허용"을 눌러 주세요.'],
+ 'service-not-allowed':['이 브라우저에서 음성인식이 막혀 있어요',ios?'아이폰 설정에서 Siri 또는 받아쓰기를 켜고, 사파리에서 열어 주세요.':'크롬에서 열어 주세요.'],
+ 'audio-capture':['마이크를 찾지 못했어요','다른 앱이 마이크를 쓰고 있는지 확인해 주세요.'],
+ 'network':['인터넷 연결 문제예요','와이파이를 확인하고 다시 눌러 주세요.'],
+ 'no-speech':['소리가 들리지 않았어요','조금 더 크게, 버튼을 누른 뒤 바로 읽어 주세요.'],
+ 'language-not-supported':['이 기기에는 영어 음성인식이 없어요','크롬에서 열어 주세요.'],
+ 'stuck':['음성인식이 반응하지 않아요','다시 눌러 주세요. 계속 그러면 '+good+'에서 열어 주세요.']};
+function fail(code){
+  L.errs[code]=(L.errs[code]||0)+1;var e=ERR[code]||['음성인식에 문제가 생겼어요','다시 눌러 주세요. ('+code+')'];
+  draw();show('no',e[0],'',e[1]+' 실패로 세지 않아요.',0);
+}
+function stop(drop){if(!R)return;var r=R;if(drop){r.drop=true;r.done()}try{drop?r.rec.abort():r.rec.stop()}catch(e){}
+  if(!drop){clearTimeout(r.hard);r.hard=setTimeout(function(){r.done()},2500)}}
+function start(){
+  if(!SR){fail('language-not-supported');return}
+  audio();if(window.speechSynthesis)speechSynthesis.cancel();
+  $('out').hidden=true;draw();
+  var rec=new SR(),r=R={rec:rec,alts:[],err:null,began:false,t:Date.now()},over=false;
+  rec.lang='en-US';rec.interimResults=true;rec.maxAlternatives=5;rec.continuous=false;
+  r.done=function(){
+    if(over)return;over=true;clearTimeout(r.wake);clearTimeout(r.quiet);clearTimeout(r.hard);
+    if(R===r)R=null;micUI(false);if(r.drop)return;
+    if(r.alts.length)judge(r);else fail(r.err&&r.err!=='aborted'?r.err:r.began?'no-speech':'stuck');
+  };
+  rec.onstart=rec.onaudiostart=function(){r.began=true};
+  rec.onresult=function(e){
+    if(over)return;var top='',i,k,a=[],fin=true;
+    for(i=0;i<e.results.length;i++){top+=' '+e.results[i][0].transcript;if(!e.results[i].isFinal)fin=false}
+    a.push(top.trim());
+    if(e.results.length===1)for(k=1;k<e.results[0].length;k++)a.push(e.results[0][k].transcript.trim());
+    a=a.filter(Boolean);if(!a.length)return;
+    r.alts=a;r.fin=fin;$('micT').textContent=a[0];
+    if(compare(S[cur][0],[a[0]]).dist===0){stop();return}   /* 다 맞으면 바로 끝냄 */
+    clearTimeout(r.quiet);r.quiet=setTimeout(function(){stop()},2200);  /* 아이폰은 스스로 안 끝나는 때가 있음 */
+  };
+  rec.onerror=function(e){r.err=e.error};
+  rec.onend=function(){r.done()};
+  r.wake=setTimeout(function(){if(!r.began&&!r.alts.length&&!r.err&&document.visibilityState==='visible'){r.err='stuck';try{rec.abort()}catch(e){}r.done()}},20000);
+  r.hard=setTimeout(function(){stop()},25000);
+  try{rec.start();micUI(true)}catch(e){r.err='stuck';r.done()}
+}
+function judge(r){
+  var c=compare(S[cur][0],r.alts),ok=c.dist<=+$('tol').value,sec=Math.round((Date.now()-r.t)/100)/10;
+  var t=lastTry={n:cur+1,ok:ok,cut:!ok&&c.cut,heard:c.text,first:r.alts[0],sec:sec,j:''};L.tries.push(t);
+  if(ok){wins[cur]++;draw(c.bad);show('ok',wins[cur]===+$('need').value?'이 문장을 다 했어요':'잘 읽었어요','들린 말: '+c.text,'',1);ding();return}
+  if(c.cut){draw();show('no','중간에 끊겼어요','들린 말: '+c.text,'쉬지 말고 끝까지 이어서 읽어 주세요. 실패로 세지 않아요.',1);return}
+  draw(c.bad);
+  var w=S[cur][0].split(' '),why=[];
+  Object.keys(c.bad).forEach(function(i){var x=w[i].replace(/[.,?!]/g,'');why.push(c.bad[i].k==='miss'?x+' 빠짐':x+' → '+c.bad[i].h+' 로 들림')});
+  if(c.extra.length)why.push('더 들린 말: '+c.extra.join(', '));
+  show('no','다시 읽어 볼까요?','들린 말: '+c.text,why.join(' / '),1);
+}
+
+/* ---------- 결과 ---------- */
+function report(){
+  if(R)stop(true);
+  var T=L.tries,g=T.filter(function(t){return t.j}),x=g.filter(function(t){return t.j==='x'}),cut=T.filter(function(t){return t.cut}).length;
+  var en=Object.keys(L.errs).reduce(function(a,k){return a+L.errs[k]},0),ok=T.filter(function(t){return t.ok}).length;
+  var rows=[['기기',dev+' · '+br],['읽은 횟수',T.length+'번'],['성공',ok+'번'],['다시 읽기',(T.length-ok-cut)+'번'],['중간에 끊김',cut+'번'],['마이크·인터넷 문제',en+'번'],['판정이 맞았다고 한 것',g.length?(g.length-x.length)+' / '+g.length:'아직 없음']];
+  $('sum').innerHTML='';rows.forEach(function(r){var a=document.createElement('dt'),b=document.createElement('dd');a.textContent=r[0];b.textContent=r[1];$('sum').append(a,b)});
+  $('txt').value='[음성인식 시험 결과]\n'+rows.map(function(r){return r[0]+': '+r[1]}).join('\n')+'\n주소 종류: '+(framed?'구글 앱스 스크립트':'일반 주소')+' / 마이크 정책: '+policy()+'\n듣기 목소리: '+(L.tts||'안 들어 봄')+(L.ttsErr?' ('+L.ttsErr+')':'')+'\n문제: '+(JSON.stringify(L.errs))+'\n브라우저: '+ua+'\n\n'+
+    T.map(function(t){return t.n+'번 '+(t.ok?'성공':t.cut?'끊김':'다시')+(t.j==='x'?' [판정 틀림]':t.j==='o'?' [판정 맞음]':'')+' '+t.sec+'초: '+t.heard+(t.first!==t.heard?' (처음 들린 말: '+t.first+')':'')}).join('\n');
+  $('study').hidden=$('bar').hidden=true;$('report').hidden=false;$('env').hidden=true;scrollTo(0,0);
+}
+$('mic').onclick=function(){R?stop():start()};
+$('play').onclick=function(){say(.95)};$('slow').onclick=function(){say(.6)};
+$('next').onclick=function(){if(R)stop(true);if(window.speechSynthesis)speechSynthesis.cancel();if(cur===S.length-1){report();return}cur++;$('out').hidden=true;draw();scrollTo(0,0)};
+$('toReport').onclick=report;
+$('back').onclick=function(){$('study').hidden=$('bar').hidden=$('env').hidden=false;$('report').hidden=true};
+$('need').onchange=function(){draw()};
+document.querySelectorAll('[data-j]').forEach(function(b){b.onclick=function(){if(!lastTry)return;lastTry.j=b.dataset.j;document.querySelectorAll('[data-j]').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))})}});
+$('copy').onclick=function(){var t=$('txt'),done=function(){$('copy').textContent='복사했어요'};t.focus();t.select();t.setSelectionRange(0,99999);var ok=false;try{ok=document.execCommand('copy')}catch(e){}if(ok)done();else if(navigator.clipboard)navigator.clipboard.writeText(t.value).then(done,function(){$('copy').textContent='위 글을 길게 눌러 복사해 주세요'})};
+document.addEventListener('visibilitychange',function(){if(document.hidden&&R)stop(true)});
+draw();
+</script>
+</body>
+</html>
