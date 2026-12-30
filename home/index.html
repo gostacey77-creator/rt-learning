@@ -126,61 +126,78 @@ var JUDGE = (function () {
   function bones(w) {
     return w.replace(/[^a-z]/g, '').replace(/[aeiouhwy]/g, '').replace(/[bfpv]/g, '1').replace(/[cgjkqsxz]/g, '2').replace(/[dt]/g, '3').replace(/l/g, '4').replace(/[mn]/g, '5').replace(/r/g, '6').replace(/(.)\1+/g, '$1');
   }
-  /* 비슷한 소리인지. 같은 단어에서 두 번 막힌 다음에만 씁니다 */
-  function near(a, b, memo) {
+  /* 비슷한 소리인지 */
+  function near(a, b) {
     var x = bones(a), y = bones(b);
-    if (memo) return a.length > 2 && b.length > 2 && x[0] === y[0] && lev(x, y) <= 1;
-    return lev(x, y) <= 1 || lev(a, b) <= 1;
+    if (a.length <= 3 || b.length <= 3) return lev(a, b) <= 1 || (x === y && x !== '');
+    return lev(x, y) <= 1 && (x.length > 1 || y.length > 1 || x === y) || lev(a, b) <= 1;
   }
-  /* 원래 문장(target)과 들린 말(heard)을 맞춰 봅니다 */
-  function one(target, heard, free, soft, memo) {
+  /* 약하게 읽어서 음성인식이 자주 놓치는 단어 */
+  var WEAK = {};
+  'a an the to of in on at for with and or as is am are was were be been her his him he she it its my your our their them me us you i we they this that do does did have has had will would can could \'s \'d'.split(' ').forEach(function (w) { WEAK[w] = 1; });
+  /* 봐주는 정도. 낭독은 넉넉하게, 빈칸과 암기는 뜻이 있는 단어가 다르면 다시 */
+  function limit(step, n) {
+    if (step === 'read') return n < 4 ? .6 : Math.max(1.1, n * .2);
+    return n < 4 ? .4 : n < 14 ? .95 : 1.3;
+  }
+  /* 원래 문장(target)과 들린 말(heard)을 맞춰 봅니다. 값이 클수록 많이 다름 */
+  function one(target, heard, free, soft, step) {
     var a = tokens(target), b = tokens(heard), n = a.length, m = b.length, i, j, d = [], from = [];
-    a.forEach(function (x) { x.free = free.indexOf(bare(x.t)) >= 0; x.soft = soft.indexOf(x.w) >= 0; });
+    a.forEach(function (x) { x.free = free.indexOf(bare(x.t)) >= 0; x.weak = !!WEAK[x.s]; x.miss = x.free || soft.indexOf(x.w) >= 0 ? .3 : x.weak ? .5 : 1; });
     var again = b.map(function (x, k) { for (var z = k + 1; z < b.length && z <= k + 4; z++) if (b[z].t === x.t) return true; return false; });
+    var swap = function (x, y) { return eq(x.t, y.t) ? 0 : x.free ? .1 : near(bare(x.s), bare(y.s)) ? .15 : x.miss; };
     for (i = 0; i <= n; i++) {
       d[i] = []; from[i] = [];
       for (j = 0; j <= m; j++) {
         var best = i || j ? 1e9 : 0, f = null, x = a[i - 1], y = b[j - 1];
         var put = function (c, g) { if (c < best - 1e-9) { best = c; f = g; } };
-        if (i && j) put(d[i - 1][j - 1] + (eq(x.t, y.t) ? 0 : x.free ? .1 : x.soft && near(bare(x.s), bare(y.s), memo) ? .1 : 1), [1, 1]);
-        if (i > 1 && j && bare(a[i - 2].s) + bare(x.s) === bare(y.s)) put(d[i - 2][j - 1], [2, 1]);
-        if (i && j > 1) {
-          var yy = bare(b[j - 2].s) + bare(y.s);
-          if (yy === bare(x.s)) put(d[i - 1][j - 2], [1, 2]);
-          else if (x.soft && near(bare(x.s), yy, memo)) put(d[i - 1][j - 2] + .1, [1, 2]);
+        if (i && j) put(d[i - 1][j - 1] + swap(x, y), [1, 1]);
+        if (i > 1 && j) {   /* 두 단어가 붙어서 한 단어로 들림: lent her → lender */
+          var xx = bare(a[i - 2].s) + bare(x.s);
+          if (xx === bare(y.s)) put(d[i - 2][j - 1], [2, 1]); else if (bones(xx).length > 1 && bones(xx) === bones(bare(y.s))) put(d[i - 2][j - 1] + .2, [2, 1]);
         }
-        if (i) put(d[i - 1][j] + (x.free ? .3 : 1), [1, 0]);
-        if (j) put(d[i][j - 1] + (again[j - 1] ? .2 : x && x.free || a[i] && a[i].free ? .3 : 1), [0, 1]);
+        if (i && j > 1) {   /* 한 단어가 두 단어로 들림: lived → leave to */
+          var yy = bare(b[j - 2].s) + bare(y.s);
+          if (yy === bare(x.s)) put(d[i - 1][j - 2], [1, 2]); else if (bones(yy).length > 1 && bones(yy) === bones(bare(x.s))) put(d[i - 1][j - 2] + .2, [1, 2]);
+        }
+        if (i) put(d[i - 1][j] + x.miss, [1, 0]);
+        if (j) put(d[i][j - 1] + (again[j - 1] ? .1 : x && x.free || a[i] && a[i].free ? .3 : WEAK[y.s] ? .3 : .6), [0, 1]);
         d[i][j] = best; from[i][j] = f;
       }
     }
-    var bad = [], extra = [];
+    var bad = [], faint = [], extra = [], tail = 0, end = true;
     i = n; j = m;
     while (i || j) {
       var g = from[i][j], c = d[i][j] - d[i - g[0]][j - g[1]];
-      if (c >= 1) { if (g[0]) bad.unshift({ w: a[i - 1].w, a: a[i - 1].s, h: g[1] ? b[j - 1].s : '' }); else extra.unshift(b[j - 1].s); }
+      if (g[0] && !g[1] && end) tail++; else end = false;
+      if (g[0] && c >= .14 && !a[i - 1].free) (c >= .5 ? bad : faint).unshift({ w: a[i - 1].w, a: a[i - 1].s, h: g[1] ? b[j - 1].s : '' });
+      if (!g[0] && c >= .5) extra.unshift(b[j - 1].s);
       i -= g[0]; j -= g[1];
     }
-    var cut = 0;   /* 앞에서부터 여기까지는 맞게 읽음 */
-    if (d[n][m] >= 1 && m) for (i = 1; i < n; i++) if (d[i][m] < 1) { cut = a[i - 1].w + 1; break; }
-    return { ok: d[n][m] < 1 && m > 0, dist: d[n][m], bad: bad, extra: extra, cut: cut, target: target, heard: heard };
+    var most = limit(step, n), ok = m > 0 && d[n][m] <= most && tail < 2, cut = 0;
+    if (!ok && m) {
+      var at = 0;
+      for (i = 1; i <= n - 2; i++) if (from[i][m] && from[i][m][1] && d[i][m] <= limit(step, i) * .7 && d[i][m] <= d[n][m] - .9 && (!at || d[i][m] < d[at][m])) at = i;
+      if (at) cut = a[at - 1].w + 1;
+    }
+    return { ok: ok, dist: d[n][m], bad: bad, faint: faint, extra: extra, cut: cut, target: target, heard: heard };
   }
-  function check(targets, heards, free, soft, memo) {
+  function check(targets, heards, free, soft, step) {
     var best = null;
-    targets.forEach(function (t, k) { heards.forEach(function (h) { var r = one(t, h, free, soft, memo); r.k = k; if (!best || r.dist < best.dist - 1e-9) best = r; }); });
+    targets.forEach(function (t, k) { heards.forEach(function (h) { var r = one(t, h, free, soft, step); r.k = k; if (!best || r.dist < best.dist - 1e-9) best = r; }); });
     return best;
   }
-  /* 지금까지 들린 말들을 차례로 다시 채점합니다. 같은 단어에서 두 번 막히면 그 뒤로는 비슷한 소리도 맞게 합니다 */
-  function replay(targets, free, tries, memo) {
-    var soft = [], stuck = {}, ok = 0, miss = 0, words = {}, last = null;
+  /* 지금까지 들린 말들을 차례로 다시 채점합니다. 같은 단어에서 두 번 막히면 그 뒤로는 그 단어를 봐줍니다 */
+  function replay(targets, free, tries, step) {
+    var soft = [], stuck = {}, ok = 0, miss = 0, words = {}, last = null, wrong = [];
     tries.forEach(function (h) {
-      last = check(targets, [h], free, soft, memo);
-      if (last.ok) { ok++; return; }
-      miss++;
-      if (last.bad.length > 3) return;   /* 문장을 통째로 못 알아들은 것은 단어 실수로 치지 않습니다 */
-      last.bad.forEach(function (b) { stuck[b.w] = (stuck[b.w] || 0) + 1; words[b.a] = (words[b.a] || 0) + 1; if (stuck[b.w] >= 2 && soft.indexOf(b.w) < 0) soft.push(b.w); });
+      last = check(targets, [h], free, soft, step);
+      if (last.ok) ok++; else { miss++; wrong.push(h); }
+      if (last.bad.length > 4) return;   /* 문장을 통째로 못 알아들은 것은 단어 실수로 치지 않습니다 */
+      last.bad.concat(last.faint).forEach(function (b) { words[b.a] = (words[b.a] || 0) + 1; });
+      if (!last.ok) last.bad.forEach(function (b) { stuck[b.w] = (stuck[b.w] || 0) + 1; if (stuck[b.w] >= 2 && soft.indexOf(b.w) < 0) soft.push(b.w); });
     });
-    return { ok: ok, miss: miss, soft: soft, stuck: stuck, last: last, words: Object.keys(words).filter(function (w) { return words[w] >= 2; }) };
+    return { ok: ok, miss: miss, soft: soft, stuck: stuck, last: last, wrong: wrong, words: Object.keys(words).filter(function (w) { return words[w] >= 2; }) };
   }
   return { tokens: tokens, check: check, replay: replay };
 })();
@@ -331,7 +348,7 @@ function next() {
   draw(); scrollTo(0, 0);
 }
 function need() { return H.need[STEP[T.step]] || 1; }
-function now() { return JUDGE.replay(T.x.say, T.x.free, T.part.tries, T.step === 3); }
+function now() { return JUDGE.replay(T.x.say, T.x.free, T.part.tries, STEP[T.step]); }
 function keep() { T.part.sec += Math.min(180, (Date.now() - T.on) / 1000); T.on = Date.now(); LS.set('part', JSON.stringify(T.part)); }
 function finish(skip) {
   keep(); var r = now(), e = { key: T.x.key, step: STEP[T.step], tries: T.part.tries, sec: Math.round(T.part.sec) };
@@ -418,7 +435,7 @@ function listen() {
     for (i = 0; i < e.results.length; i++) top += ' ' + e.results[i][0].transcript;
     a.push(top.trim()); if (e.results.length === 1) for (i = 1; i < e.results[0].length; i++) a.push(e.results[0][i].transcript.trim());
     a = a.filter(Boolean); if (!a.length) return; r.alts = a; label(memo ? '듣고 있어요 · 끝내기' : a[0]);
-    if (JUDGE.check(T.x.say, all([a[0]]), T.x.free, [], memo).dist === 0) return stop();
+    if (JUDGE.check(T.x.say, all([a[0]]), T.x.free, [], STEP[T.step]).dist === 0) return stop();
     clearTimeout(r.quiet); r.quiet = setTimeout(function () { stop(); }, 2200);
   };
   rec.onerror = function (e) { r.err = e.error; }; rec.onend = function () { r.done(); };
@@ -428,16 +445,16 @@ function listen() {
 }
 function all(a) { return T.acc ? a.map(function (t) { return T.acc + ' ' + t; }).concat(a) : a; }
 function result(alts, soft) {
-  var memo = T.step === 3, c = JUDGE.check(T.x.say, all(alts), T.x.free, soft, memo), at = place(T.x, c.k), hidden = memo || (T.step === 2 && now().miss < 2);
+  var memo = T.step === 3, c = JUDGE.check(T.x.say, all(alts), T.x.free, soft, STEP[T.step]), at = place(T.x, c.k), hidden = memo || (T.step === 2 && now().miss < 2);
   if (!c.ok && c.cut) {   /* 앞부분은 맞고 뒤가 남음: 이어서 읽으면 됩니다 */
     if (c.cut > T.cut) { T.acc = c.heard; T.cut = c.cut; }
     T.res = { good: 1, title: '여기까지 잘했어요', lines: ['들린 말: ' + T.acc, '이어서 끝까지 ' + (memo ? '말해' : '읽어') + ' 주세요.'], okay: at.slice(0, T.cut) }; return draw();
   }
   T.acc = ''; T.cut = 0; T.part.tries.push(c.heard); if (T.part.tries.length > 40) T.part.tries.shift(); keep();
   var r = now();
-  if (c.ok) { ding(); if (r.ok >= need()) return finish(false); T.res = { good: 1, title: '잘 읽었어요', lines: [need() - r.ok === 1 ? '한 번만 더 하면 돼요.' : (need() - r.ok) + '번 더 하면 돼요.'] }; return draw(); }
+  if (c.ok) { ding(); if (r.ok >= need()) return finish(false); T.res = { good: 1, title: '잘 읽었어요', lines: [need() - r.ok === 1 ? '한 번만 더 하면 돼요.' : (need() - r.ok) + '번 더 하면 돼요.', c.bad.concat(c.faint).length ? '더 또렷하게 읽어 볼 단어: ' + c.bad.concat(c.faint).map(function (b) { return T.x.say[c.k].split(' ')[b.w].replace(/[.,?!]/g, ''); }).filter(function (w, i, l) { return l.indexOf(w) === i; }).join(', ') : ''] }; return draw(); }
   var stuck = c.bad.some(function (b) { return r.stuck[b.w] >= 2; });
-  T.res = { title: stuck ? '이 단어를 다시 들어 보세요' : '한 번 더 ' + (memo ? '말해' : '읽어') + ' 주세요', bad: c.bad.map(function (b) { return at[b.w]; }), lines: ['들린 말: ' + c.heard, stuck ? '다음부터는 비슷하게만 들려도 맞게 해 줄게요.' : '앱이 잘못 들었을 수도 있어요.'] };
+  T.res = { title: stuck ? '이 단어를 다시 들어 보세요' : '한 번 더 ' + (memo ? '말해' : '읽어') + ' 주세요', bad: c.bad.map(function (b) { return at[b.w]; }), lines: ['들린 말: ' + c.heard, stuck ? '다음에는 이 단어가 다르게 들려도 봐줄게요.' : '앱이 잘못 들었을 수도 있어요.'] };
   if (memo && r.miss % 3 === 0) { T.shown = 1; T.res.title = '괜찮아요. 다시 보고 해 봐요'; }
   draw(); if (stuck && !hidden) play(T.x, 1);
 }
