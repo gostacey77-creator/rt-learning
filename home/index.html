@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>R&amp;T Home Study</title>
+<link rel="icon" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=Roboto:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light;--green:#193E33;--icon:#457B62;--ink:#111;--sub:#5C5C5C;--line:#E1E0DA;--bg:#F8F7F2;--tint:#EAF0EC;--soft:#DCE8DF;--warn:#9A3B2E}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Roboto,"Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--icon);outline-offset:2px}
+[hidden]{display:none!important}
+h1,h2,p{margin:0}
+#app{min-height:100%;display:flex;flex-direction:column}
+.in{width:100%;max-width:620px;margin:0 auto;padding:0 20px}
+header{background:var(--green);color:#fff}
+header .in{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:14px;padding-bottom:14px}
+header p{font-size:15px;color:var(--soft)}
+header h1{font-size:24px;line-height:1.3}
+header button{flex:none;min-height:46px;padding:0 16px;border:2px solid #5F8576;border-radius:12px;background:none;font-size:16px}
+main{flex:1;display:flex;flex-direction:column;gap:14px;padding-top:18px!important;padding-bottom:24px!important}
+.card{background:#fff;border:2px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:10px}
+.card.now{border-color:var(--icon)}
+.card h2{font-size:22px;line-height:1.35}
+.sub{color:var(--sub);font-size:16px}
+.late{color:var(--warn);font-weight:700}
+.meter{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.meter i{display:block;height:100%;background:var(--icon)}
+.btn{min-height:52px;padding:6px 18px;border:2px solid var(--line);border-radius:14px;background:#fff;font-weight:500}
+.go{min-height:62px;border:0;border-radius:16px;background:var(--green);color:#fff;font-size:20px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:8px 14px}
+.go.on{background:var(--warn)}
+.go svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;flex:none}
+.row{display:flex;gap:10px}.row>*{flex:1 1 0}
+label{display:block;color:var(--sub);font-size:16px}
+input{display:block;width:100%;height:58px;margin-top:6px;border:2px solid var(--line);border-radius:12px;background:#fff;padding:0 16px;font-size:22px;color:var(--ink);letter-spacing:.06em}
+.err{color:var(--warn);font-weight:500}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center;font-size:15px;color:var(--sub)}
+.steps span{border-top:6px solid var(--line);border-radius:3px;padding-top:6px}
+.steps .on{border-color:var(--green)}.steps .me{color:var(--ink);font-weight:700}
+.en{font-size:27px;line-height:1.42;font-weight:500}
+.en.long{font-size:23px}
+.en .bad{color:var(--warn);text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px}
+.en .ok{color:var(--icon)}
+.en .gap{display:inline-block;min-width:78px;border-bottom:3px solid var(--green)}
+.hint{color:var(--green);font-weight:500;font-size:18px}
+.ko{color:var(--sub);font-size:18px}.ko.big{color:var(--ink);font-size:25px;line-height:1.45}
+.res b{font-size:20px}.res .y{color:var(--icon)}.res .n{color:var(--warn)}
+.bar{position:sticky;bottom:0;background:#fff;border-top:2px solid var(--line);padding:12px 0 calc(14px + env(safe-area-inset-bottom))}
+.dots{display:flex;align-items:center;justify-content:center;gap:9px;margin-bottom:10px;color:var(--sub);font-size:16px}
+.dots i{width:23px;height:23px;border:2px solid var(--icon);border-radius:50%;display:grid;place-items:center}
+.dots i.on{background:var(--icon)}
+.dots i.on:after{content:"";width:9px;height:5px;border:solid #fff;border-width:0 0 2.5px 2.5px;transform:rotate(-45deg) translate(1px,-1px)}
+.link{border:0;background:none;min-height:46px;color:var(--sub);text-decoration:underline;text-underline-offset:4px;width:100%}
+dl{display:grid;grid-template-columns:1fr auto;gap:10px 14px;margin:0}dt{color:var(--sub)}dd{margin:0;font-weight:700;text-align:right}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+'use strict';
+var API = 'https://script.google.com/macros/s/AKfycbwrJ90m6g_S7j7AmzisHxH_iRalzfA6PiWI56bz5uu4Kie4HVZPtHO8MtXZY5eY-CQM/exec';
+/* ---------- 낭독 판정 (서버와 휴대폰이 똑같이 씁니다) ---------- */
+var JUDGE = (function () {
+  var ONE = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen'.split(' ');
+  var TEN = ',,twenty,thirty,forty,fifty,sixty,seventy,eighty,ninety'.split(',');
+  var SAME = {};
+  [['there', 'their'], ['to', 'too', 'two'], ['for', 'four'], ['here', 'hear'], ['no', 'know'], ['by', 'buy', 'bye'], ['right', 'write'], ['eight', 'ate'], ['one', 'won'], ['see', 'sea'],
+    ['red', 'read'], ['where', 'wear'], ['through', 'threw'], ['meet', 'meat'], ['week', 'weak'], ['son', 'sun'], ['new', 'knew'], ['would', 'wood'], ['whose', 'who\'s'], ['hour', 'our'],
+    ['plane', 'plain'], ['whole', 'hole'], ['way', 'weigh'], ['wait', 'weight'], ['peace', 'piece'], ['break', 'brake'], ['every', 'everyday'], ['mister', 'mr'], ['miss', 'ms'], ['color', 'colour'],
+    ['grey', 'gray'], ['ok', 'okay'], ['pair', 'pear'], ['blue', 'blew'], ['flour', 'flower'], ['mail', 'male'], ['role', 'roll'], ['tail', 'tale'], ['cent', 'scent', 'sent'], ['mustve', 'must']]
+    .forEach(function (g) { g.forEach(function (w) { SAME[w] = g[0]; }); });
+  delete SAME.every; delete SAME.everyday; delete SAME.mustve; delete SAME.must; delete SAME["who's"];
+  function num(n) {
+    if (n < 20) return ONE[n];
+    if (n < 100) return TEN[Math.floor(n / 10)] + (n % 10 ? ' ' + ONE[n % 10] : '');
+    if (n < 1000) return ONE[Math.floor(n / 100)] + ' hundred' + (n % 100 ? ' ' + num(n % 100) : '');
+    if (n < 1e6) return num(Math.floor(n / 1000)) + ' thousand' + (n % 1000 ? ' ' + num(n % 1000) : '');
+    return String(n);
+  }
+  function digits(t) {
+    return t.replace(/(\d),(?=\d{3})/g, '$1').replace(/\b(\d+)(st|nd|rd|th)\b/g, '$1').replace(/(\d):00\b/g, '$1').replace(/(\d):0?(\d+)/g, '$1 $2')
+      .replace(/\$(\d+)/g, '$1 dollars').replace(/(\d)%/g, '$1 percent')
+      .replace(/\b(1[1-9]|20)(\d\d)\b/g, function (m, a, b) { return b === '00' ? num(+m) : +b < 10 ? num(+a) + ' o ' + num(+b) : num(+a) + ' ' + num(+b); })
+      .replace(/\d+/g, function (m) { return ' ' + num(+m) + ' '; });
+  }
+  /* 글 → 낱말. w 는 원래 글에서 몇 번째 단어인지 */
+  function tokens(text) {
+    var out = [];
+    String(text).split(/\s+/).forEach(function (raw, w) {
+      var t = raw.toLowerCase().replace(/[\u2018\u2019\u02bc]/g, "'").replace(/([a-z])\.(?=[a-z])/g, '$1');
+      t = digits(t).replace(/[-\u2013\u2014\/]/g, ' ').replace(/[^a-z0-9' ]/g, '');
+      t.split(' ').forEach(function (x) {
+        x = x.replace(/^'+|'+$/g, '');
+        if (!x || /^(um+|uh+|hmm+|er|erm|oclock|o'clock)$/.test(x)) return;
+        var p = x === "can't" || x === 'cannot' ? ['can', 'not'] : x === "won't" ? ['will', 'not'] : null, m;
+        if (!p) {
+          if ((m = x.match(/^(.+)n't$/))) p = [m[1], 'not'];
+          else if ((m = x.match(/^(.+)'(re|ve|ll|m|d|s)$/))) p = [m[1], { re: 'are', ve: 'have', ll: 'will', m: 'am', d: "'d", s: "'s" }[m[2]]];
+          else p = [x.replace(/'/g, '')];
+        }
+        p.forEach(function (y) { out.push({ t: SAME[y] || y, s: y, w: w }); });
+      });
+    });
+    return out;
+  }
+  function eq(a, b) {
+    if (a === b) return true;
+    var is = function (x, y) { return x === "'s" && (y === 'is' || y === 'has' || y === 'us') || x === "'d" && (y === 'would' || y === 'had'); };
+    return is(a, b) || is(b, a);
+  }
+  var bare = function (x) { return x.replace(/'/g, ''); };
+  function lev(a, b) {
+    var p = [], i, j, q;
+    for (j = 0; j <= b.length; j++) p[j] = j;
+    for (i = 1; i <= a.length; i++) { q = [i]; for (j = 1; j <= b.length; j++) q[j] = Math.min(p[j] + 1, q[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); p = q; }
+    return p[b.length];
+  }
+  function bones(w) {
+    return w.replace(/[^a-z]/g, '').replace(/[aeiouhwy]/g, '').replace(/[bfpv]/g, '1').replace(/[cgjkqsxz]/g, '2').replace(/[dt]/g, '3').replace(/l/g, '4').replace(/[mn]/g, '5').replace(/r/g, '6').replace(/(.)\1+/g, '$1');
+  }
+  /* 비슷한 소리인지. 같은 단어에서 두 번 막힌 다음에만 씁니다 */
+  function near(a, b, memo) {
+    var x = bones(a), y = bones(b);
+    if (memo) return a.length > 2 && b.length > 2 && x[0] === y[0] && lev(x, y) <= 1;
+    return lev(x, y) <= 1 || lev(a, b) <= 1;
+  }
+  /* 원래 문장(target)과 들린 말(heard)을 맞춰 봅니다 */
+  function one(target, heard, free, soft, memo) {
+    var a = tokens(target), b = tokens(heard), n = a.length, m = b.length, i, j, d = [], from = [];
+    a.forEach(function (x) { x.free = free.indexOf(bare(x.t)) >= 0; x.soft = soft.indexOf(x.w) >= 0; });
+    var again = b.map(function (x, k) { for (var z = k + 1; z < b.length && z <= k + 4; z++) if (b[z].t === x.t) return true; return false; });
+    for (i = 0; i <= n; i++) {
+      d[i] = []; from[i] = [];
+      for (j = 0; j <= m; j++) {
+        var best = i || j ? 1e9 : 0, f = null, x = a[i - 1], y = b[j - 1];
+        var put = function (c, g) { if (c < best - 1e-9) { best = c; f = g; } };
+        if (i && j) put(d[i - 1][j - 1] + (eq(x.t, y.t) ? 0 : x.free ? .1 : x.soft && near(bare(x.s), bare(y.s), memo) ? .1 : 1), [1, 1]);
+        if (i > 1 && j && bare(a[i - 2].s) + bare(x.s) === bare(y.s)) put(d[i - 2][j - 1], [2, 1]);
+        if (i && j > 1) {
+          var yy = bare(b[j - 2].s) + bare(y.s);
+          if (yy === bare(x.s)) put(d[i - 1][j - 2], [1, 2]);
+          else if (x.soft && near(bare(x.s), yy, memo)) put(d[i - 1][j - 2] + .1, [1, 2]);
+        }
+        if (i) put(d[i - 1][j] + (x.free ? .3 : 1), [1, 0]);
+        if (j) put(d[i][j - 1] + (again[j - 1] ? .2 : x && x.free || a[i] && a[i].free ? .3 : 1), [0, 1]);
+        d[i][j] = best; from[i][j] = f;
+      }
+    }
+    var bad = [], extra = [];
+    i = n; j = m;
+    while (i || j) {
+      var g = from[i][j], c = d[i][j] - d[i - g[0]][j - g[1]];
+      if (c >= 1) { if (g[0]) bad.unshift({ w: a[i - 1].w, a: a[i - 1].s, h: g[1] ? b[j - 1].s : '' }); else extra.unshift(b[j - 1].s); }
+      i -= g[0]; j -= g[1];
+    }
+    var cut = 0;   /* 앞에서부터 여기까지는 맞게 읽음 */
+    if (d[n][m] >= 1 && m) for (i = 1; i < n; i++) if (d[i][m] < 1) { cut = a[i - 1].w + 1; break; }
+    return { ok: d[n][m] < 1 && m > 0, dist: d[n][m], bad: bad, extra: extra, cut: cut, target: target, heard: heard };
+  }
+  function check(targets, heards, free, soft, memo) {
+    var best = null;
+    targets.forEach(function (t, k) { heards.forEach(function (h) { var r = one(t, h, free, soft, memo); r.k = k; if (!best || r.dist < best.dist - 1e-9) best = r; }); });
+    return best;
+  }
+  /* 지금까지 들린 말들을 차례로 다시 채점합니다. 같은 단어에서 두 번 막히면 그 뒤로는 비슷한 소리도 맞게 합니다 */
+  function replay(targets, free, tries, memo) {
+    var soft = [], stuck = {}, ok = 0, miss = 0, words = {}, last = null;
+    tries.forEach(function (h) {
+      last = check(targets, [h], free, soft, memo);
+      if (last.ok) { ok++; return; }
+      miss++;
+      if (last.bad.length > 3) return;   /* 문장을 통째로 못 알아들은 것은 단어 실수로 치지 않습니다 */
+      last.bad.forEach(function (b) { stuck[b.w] = (stuck[b.w] || 0) + 1; words[b.a] = (words[b.a] || 0) + 1; if (stuck[b.w] >= 2 && soft.indexOf(b.w) < 0) soft.push(b.w); });
+    });
+    return { ok: ok, miss: miss, soft: soft, stuck: stuck, last: last, words: Object.keys(words).filter(function (w) { return words[w] >= 2; }) };
+  }
+  return { tokens: tokens, check: check, replay: replay };
+})();
+
+
+/* ---------- 저장과 통신 ---------- */
+var LS = { get: function (k) { try { return localStorage.getItem('rth_' + k); } catch (e) { return LS.m[k] || null; } }, set: function (k, v) { try { v === null ? localStorage.removeItem('rth_' + k) : localStorage.setItem('rth_' + k, v); } catch (e) { LS.m[k] = v; } }, m: {} };
+var device = LS.get('device'), token = null, H = null, view = 0;
+function ask(fn, args) {
+  var c = window.AbortController ? new AbortController() : null, t = c && setTimeout(function () { c.abort(); }, 40000);
+  return fetch(API, { method: 'POST', body: JSON.stringify({ fn: fn, args: args || {}, device: device, token: token }), signal: c ? c.signal : undefined })
+    .then(function (r) { return r.json(); }).catch(function () { throw 'net'; }).then(function (r) { clearTimeout(t); if (r.ok) return r.data; throw r.error; });
+}
+var MSG = { code: '등록번호가 맞지 않아요. 다시 확인하거나 선생님께 새 번호를 받으세요.', pin: 'PIN이 맞지 않아요.', noPin: '아직 PIN이 없어요. 선생님께 말씀해 주세요.', locked: '여러 번 틀려서 잠겼어요. 10분 뒤에 다시 해 주세요.', net: '인터넷 연결을 확인하고 다시 해 주세요.', busy: '잠깐 붐비고 있어요. 다시 눌러 주세요.', forbidden: '이 앱을 쓰는 반이 아니에요. 선생님께 말씀해 주세요.' };
+function say(e) { return MSG[e] || '잠깐 문제가 생겼어요. 다시 해 주세요.'; }
+
+/* 저장할 것은 휴대폰에 먼저 적어 두고, 보내지면 지웁니다 */
+var Q = JSON.parse(LS.get('q') || '[]'), sending = null;
+function push(e) { Q.push(e); LS.set('q', JSON.stringify(Q)); flush(); }
+function flush() {
+  if (sending) return sending;
+  if (!Q.length || !token) return Promise.resolve();
+  var part = Q.slice(0, 20);
+  sending = ask('save', { list: part }).then(function () { Q.splice(0, part.length); LS.set('q', JSON.stringify(Q)); sending = null; return Q.length ? flush() : null; },
+    function (e) { sending = null; if (e === 'value') { Q.splice(0, part.length); LS.set('q', JSON.stringify(Q)); return; } throw e; });
+  sending.catch(function () {});
+  return sending;
+}
+addEventListener('online', flush);
+
+/* ---------- 화면 도구 ---------- */
+var app = document.getElementById('app');
+function el(tag, o) {
+  var n = document.createElement(tag), k; o = o || {};
+  for (k in o) if (k === 'on') n.onclick = o[k]; else if (k === 'cls') n.className = o[k]; else if (k === 'text') n.textContent = o[k]; else if (k === 'hidden' || k === 'disabled') n[k] = o[k]; else n.setAttribute(k, o[k]);
+  for (var i = 2; i < arguments.length; i++) [].concat(arguments[i]).forEach(function (c) { if (c != null) n.append(c); });
+  return n;
+}
+function page(small, big, side, body, bar) {
+  view++;
+  app.replaceChildren(el('header', {}, el('div', { cls: 'in' }, el('div', {}, el('p', { text: small }), el('h1', { text: big })), side)), el('main', { cls: 'in' }, body));
+  if (bar) app.append(el('div', { cls: 'bar' }, el('div', { cls: 'in' }, bar)));
+}
+function mic() { var s = document.createElement('span'); s.style.display = 'flex'; s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>'; return s; }
+var BRAND = 'READ & TALK Home Study';
+
+/* ---------- 기기 ---------- */
+var ua = navigator.userAgent, SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+var ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1), good = ios ? '사파리' : '크롬';
+var stuckIn = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(ua) || !SR || (ios && /CriOS|FxiOS|EdgiOS/.test(ua));
+function warn() { return stuckIn ? el('p', { cls: 'card err', text: '여기서는 음성인식이 안 될 수 있어요. 이 주소를 복사해서 ' + good + '에서 열어 주세요.' }) : null; }
+
+/* ---------- 들어가기 ---------- */
+function join() {
+  var code = el('input', { autocomplete: 'off', autocapitalize: 'characters', maxlength: '10', inputmode: 'text' }), pin = el('input', { type: 'password', inputmode: 'numeric', maxlength: '4', autocomplete: 'off' });
+  var err = el('p', { cls: 'err', role: 'alert' }), b = el('button', { cls: 'go', type: 'submit', text: '등록하고 시작하기' });
+  var f = el('form', { cls: 'card' }, el('label', {}, '등록번호 8자리', code), el('label', {}, '학원에서 쓰는 PIN 4자리', pin), b, err);
+  f.onsubmit = function (e) {
+    e.preventDefault(); unlock(); b.disabled = true; err.textContent = '';
+    ask('join', { code: code.value, pin: pin.value }).then(function (r) { device = r.device; token = r.token; LS.set('device', device); LS.set('name', r.name); LS.set('q', null); Q = []; LS.set('part', null); home(); }, function (x) { b.disabled = false; err.textContent = say(x); });
+  };
+  page(BRAND, '이 휴대폰 등록하기', null, [warn(), el('p', { text: '선생님께 받은 등록번호와 PIN을 넣어 주세요. 등록번호는 처음 한 번만 넣으면 돼요.' }), f,
+    el('p', { cls: 'sub', text: '이 앱은 목소리를 저장하지 않아요. 다만 소리를 글자로 바꾸는 동안 브라우저가 목소리를 구글이나 애플로 보낼 수 있어요.' })]);
+}
+function login(text) {
+  var pin = el('input', { type: 'password', inputmode: 'numeric', maxlength: '4', autocomplete: 'off' }), err = el('p', { cls: 'err', role: 'alert', text: text || '' }), b = el('button', { cls: 'go', type: 'submit', text: '들어가기' });
+  var f = el('form', { cls: 'card' }, el('label', {}, 'PIN 4자리', pin), b, err), busy = false;
+  f.onsubmit = function (e) {
+    e.preventDefault(); if (busy) return; busy = true; unlock(); b.disabled = true; err.textContent = '';
+    ask('login', { pin: pin.value }).then(function (r) { token = r.token; LS.set('name', r.name); home(); }, function (x) { busy = false; b.disabled = false; pin.value = ''; if (x === 'device') return gone(); err.textContent = say(x); });
+  };
+  pin.oninput = function () { if (/^\d{4}$/.test(pin.value)) f.requestSubmit ? f.requestSubmit() : b.click(); };
+  page(BRAND, (LS.get('name') || '') + ' 학생, 안녕하세요', null, [warn(), f]); pin.focus();
+}
+function gone() { device = token = null; LS.set('device', null); join(); }
+function oops(x, again) {
+  if (x === 'device') return gone();
+  if (x === 'login') { token = null; return login('시간이 지나서 다시 들어가야 해요.'); }
+  page(BRAND, '잠깐만요', null, [el('p', { cls: 'card', text: say(x) }), el('button', { cls: 'go', text: '다시 하기', on: again })]);
+}
+
+/* ---------- 오늘의 숙제 ---------- */
+function day(d) { if (!d) return ''; var t = new Date(d + 'T12:00:00'); return (t.getMonth() + 1) + '월 ' + t.getDate() + '일 ' + '일월화수목금토'[t.getDay()] + '요일'; }
+function home() {
+  hush(); page(BRAND, '오늘의 숙제', null, [el('p', { cls: 'sub', text: '불러오는 중이에요' })]);
+  flush().catch(function (e) { if (e === 'login' || e === 'device') throw e; }).then(function () { return ask('home'); }).then(function (d) {
+    H = d; var first = true;
+    var cards = d.list.map(function (w) {
+      var late = w.due && w.due < d.today, c = el('section', { cls: 'card' + (first ? ' now' : '') },
+        el('p', { cls: 'sub', text: 'Unit ' + w.unit + ' · ' + w.title }), el('h2', { text: '문장 외우기 ' + w.total + '개' }), w.due ? el('p', { cls: late ? 'late' : 'sub', text: day(w.due) + (late ? '까지였어요' : ' 수업 전까지') }) : null,
+        el('div', { cls: 'meter' }, bar(w.done / w.total)), el('p', { cls: 'sub', text: w.done + '개 외웠어요 · ' + (w.total - w.done) + '개 남았어요' }),
+        el('button', { cls: first ? 'go' : 'btn', text: w.done ? '이어서 하기' : '시작하기', on: function () { unlock(); study({ no: w.no }, 'Unit ' + w.unit); } }));
+      first = false; return c;
+    });
+    if (!cards.length) cards = [el('section', { cls: 'card' }, el('h2', { text: '남은 숙제가 없어요' }), el('p', { cls: 'sub', text: '학원에서 유닛을 마치면 새 숙제가 나와요.' }))];
+    if (d.review) cards.push(el('section', { cls: 'card' }, el('h2', { text: '다시 볼 문장 ' + d.review + '개' }), el('p', { cls: 'sub', text: '외운 문장을 잊지 않게 다시 말해 봐요.' }), el('button', { cls: d.list.length ? 'btn' : 'go', text: '복습하기', on: function () { unlock(); study({ review: 1 }, '복습'); } })));
+    var quiet = LS.get('quiet') === '1', s = el('button', { cls: 'btn', text: '성공 소리 ' + (quiet ? '켜기' : '끄기'), on: function () { LS.set('quiet', quiet ? null : '1'); quiet = !quiet; s.textContent = '성공 소리 ' + (quiet ? '켜기' : '끄기'); } });
+    page(BRAND, '오늘의 숙제', el('p', { text: d.name }), [warn()].concat(cards, [el('p', { cls: 'sub', text: '지금까지 외운 문장 ' + d.learned + '개. 하던 곳은 자동으로 저장돼요.' }), s]));
+  }).catch(function (x) { oops(x, home); });
+}
+function bar(r) { var i = el('i'); i.style.width = Math.round(r * 100) + '%'; return i; }
+
+/* ---------- 소리 ---------- */
+var ac, snd = new Audio(), S = {}, wait = {};
+function unlock() {
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state !== 'running') ac.resume(); } catch (e) {}
+  if (!snd.src) { snd.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='; var p = snd.play(); if (p) p.catch(function () {}); }
+}
+function ding() {
+  if (LS.get('quiet') === '1' || !ac) return;
+  try { ac.resume(); [[1318.5, 0], [1046.5, .22]].forEach(function (n) { var o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + .05 + n[1]; o.frequency.value = n[0]; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.35, t + .01); g.gain.exponentialRampToValueAtTime(.001, t + .55); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .6); }); } catch (e) {}
+}
+function hush() { try { snd.pause(); } catch (e) {} if (window.speechSynthesis) speechSynthesis.cancel(); }
+function fetchSound(rows) {
+  rows = rows.filter(function (r) { return !S[r] && !wait[r]; }).slice(0, 4); if (!rows.length) return Promise.resolve();
+  var p = ask('sound', { rows: rows }).then(function (d) { Object.keys(d).forEach(function (k) { S[k] = d[k]; }); }).catch(function () {}).then(function () { rows.forEach(function (r) { delete wait[r]; }); });
+  rows.forEach(function (r) { wait[r] = p; }); return p;
+}
+function play(x, slow, b) {
+  if (R) stop(true); hush();
+  var mine = view, run = function () {
+    if (mine !== view || R) return; if (b) b.disabled = false;
+    if (S[x.row]) { snd.src = 'data:audio/mpeg;base64,' + S[x.row]; snd.playbackRate = snd.defaultPlaybackRate = slow ? .72 : 1; snd.preservesPitch = snd.webkitPreservesPitch = true; var p = snd.play(); if (p) p.catch(function () {}); return; }
+    if (!window.speechSynthesis) return; var u = new SpeechSynthesisUtterance(x.say[0]); u.lang = 'en-US'; u.rate = slow ? .6 : .95; speechSynthesis.speak(u);
+  };
+  if (S[x.row]) return run();
+  if (b) b.disabled = true; (wait[x.row] || fetchSound([x.row])).then(run);
+}
+
+/* ---------- 문장 학습 ---------- */
+var STEP = ['listen', 'read', 'blank', 'memo'], NAME = ['듣기', '낭독', '빈칸', '암기'];
+var GUIDE = ['잘 듣고 뜻을 확인하세요.', '문장을 보고 소리 내어 읽으세요.', '빈칸을 채워서 문장 전체를 읽으세요.', '한글만 보고 영어로 말해 보세요.'];
+var T = null;   // 지금 하는 숙제
+function study(what, title) {
+  hush(); page(BRAND, title, null, [el('p', { cls: 'sub', text: '문장을 불러오는 중이에요' })]);
+  ask('load', what).then(function (d) {
+    var at = 0; if (!d.review) while (at < d.list.length && d.list[at].k >= 4) at++;
+    T = { title: title, review: !!d.review, list: d.list, i: at, t0: Date.now(), done: 0, once: 0, hard: [], sec: 0 };
+    if (at >= d.list.length) return home(); next();
+  }).catch(function (x) { oops(x, function () { study(what, title); }); });
+}
+function next() {
+  var x = T.list[T.i], step = T.review ? 3 : x.k, old = JSON.parse(LS.get('part') || 'null'), id = x.key + step + (T.review ? 'r' : '');
+  T.x = x; T.step = step; T.on = Date.now(); T.acc = ''; T.cut = 0; T.look = false; T.heardOnce = false; T.res = null; T.shown = 0;
+  T.part = old && old.id === id ? old : { id: id, tries: [], sec: 0 };
+  fetchSound(T.list.slice(T.i, T.i + 3).map(function (y) { return y.row; }));
+  if (T.part.tries.length) { var r = now(); if (r.ok >= need()) return finish(false); }
+  draw(); scrollTo(0, 0);
+}
+function need() { return H.need[STEP[T.step]] || 1; }
+function now() { return JUDGE.replay(T.x.say, T.x.free, T.part.tries, T.step === 3); }
+function keep() { T.part.sec += Math.min(180, (Date.now() - T.on) / 1000); T.on = Date.now(); LS.set('part', JSON.stringify(T.part)); }
+function finish(skip) {
+  keep(); var r = now(), e = { key: T.x.key, step: STEP[T.step], tries: T.part.tries, sec: Math.round(T.part.sec) };
+  if (T.review) e.review = 1;
+  LS.set('part', null); push(e); T.sec += T.part.sec;
+  if (T.step === 3) { T.done++; if (!skip && !r.miss) T.once++; else T.hard.push(T.x.en); }
+  if (T.step < 3) { T.x.k++; return next(); }
+  T.x.k = 4; do T.i++; while (T.i < T.list.length && !T.review && T.list[T.i].k >= 4);
+  if (T.i < T.list.length) next(); else end();
+}
+/* 화면의 단어와 말한 문장의 단어를 짝지음 (A:, 괄호 때문에 다를 수 있음) */
+function place(x, k) {
+  var s = x.en.split(' '), out = [], at = 0, c = function (w) { return w.toLowerCase().replace(/[^a-z0-9\[]/g, ''); };
+  x.say[k || 0].split(' ').forEach(function (w) { for (var j = at; j < Math.min(s.length, at + 4); j++) if (c(s[j]).indexOf(c(w)) >= 0 && !/^[AB]:$/.test(s[j])) { out.push(j); at = j + 1; return; } out.push(at ? at - 1 : 0); });
+  return out;
+}
+function english(x, o) {
+  var p = el('p', { cls: 'en' + (x.en.length > 75 ? ' long' : ''), lang: 'en' }), gap = {}, hint = [];
+  if (o.blank) x.blank.forEach(function (b) { for (var i = 0; i < b[1]; i++) gap[b[0] + i] = i ? 2 : 1; if (b[2]) hint.push(b[2]); });
+  x.en.split(' ').forEach(function (w, i) {
+    if (gap[i] === 2) return;
+    if (w === 'B:' && i) p.append(el('br')); else if (i) p.append(' ');
+    if (gap[i]) { p.append(el('span', { cls: 'gap', 'aria-label': '빈칸' }, '\u00a0')); var z = i; while (gap[z + 1] === 2) z++; var m = x.en.split(' ')[z].match(/[.,?!]+$/); if (m) p.append(m[0]); return; }
+    p.append(o.bad && o.bad.indexOf(i) >= 0 ? el('span', { cls: 'bad', text: w }) : o.ok && o.ok.indexOf(i) >= 0 ? el('span', { cls: 'ok', text: w }) : w);
+  });
+  return hint.length ? [p, el('p', { cls: 'hint', lang: 'en', text: hint.join(', ') })] : [p];
+}
+function draw() {
+  var x = T.x, s = T.step, r = now(), res = T.res || {}, left = need() - r.ok, sk = H.skip[STEP[s]];
+  var relearn = s === 3 && T.shown, body = [], card = [];
+  if (!T.review) body.push(el('div', { cls: 'steps' }, NAME.map(function (n, i) { return el('span', { cls: (i <= s ? 'on' : '') + (i === s ? ' me' : ''), text: n }); })));
+  body.push(el('p', { cls: 'sub', text: relearn ? '문장을 다시 듣고 소리 내어 읽어 보세요.' : GUIDE[s] }));
+  var hear = function () { var a = el('button', { cls: 'btn', text: '듣기', on: function () { heard(); play(x, 0, a); } }), b = el('button', { cls: 'btn', text: '천천히 듣기', on: function () { heard(); play(x, 1, b); } }); return el('div', { cls: 'row' }, a, b); };
+  var heard = function () { T.heardOnce = true; var g = document.getElementById('main'); if (g && s === 0) g.disabled = false; };
+  if (s < 2 || relearn || T.look) { card = english(x, { bad: res.bad, ok: res.okay }); card.push(el('p', { cls: 'ko', text: x.ko })); if (!T.look || relearn) card.push(hear()); }
+  else if (s === 2) { card = english(x, r.miss >= 2 ? { bad: res.bad, ok: res.okay } : { blank: 1 }); card.push(el('p', { cls: 'ko', text: x.ko })); }
+  else { card = [el('p', { cls: 'ko big', text: x.ko }), el('button', { cls: 'btn', text: '영어 문장 잠깐 보기', on: function () { T.look = true; draw(); var v = view; setTimeout(function () { if (view === v && !R) { T.look = false; draw(); } }, 4000); } })]; }
+  body.push(el('div', { cls: 'card' }, card));
+  if (res.title) body.push(el('div', { cls: 'card res', 'aria-live': 'polite' }, el('b', { cls: res.good ? 'y' : 'n', text: res.title }), (res.lines || []).filter(Boolean).map(function (t) { return el('p', { cls: 'sub', text: t }); })));
+  if (T.acc) body.push(el('button', { cls: 'link', text: '처음부터 다시 읽기', on: function () { T.acc = ''; T.cut = 0; T.res = null; draw(); } }));
+  if (sk && r.miss >= sk) body.push(el('button', { cls: 'link', text: '다음으로 넘어가기 (선생님이 들어 봐 주세요)', on: function () { if (R) stop(true); finish(true); } }));
+  var b;
+  if (s === 0) b = [el('button', { cls: 'go', id: 'main', text: '낭독하러 가기', disabled: !T.heardOnce, on: function () { hush(); finish(false); } })];
+  else if (relearn) b = [el('button', { cls: 'go', text: '다 봤어요, 다시 말하기', on: function () { hush(); T.shown = 0; T.res = null; draw(); } })];
+  else {
+    var d = el('div', { cls: 'dots' }); for (var i = 0; i < need(); i++) d.append(el('i', { cls: i < r.ok ? 'on' : '' })); d.append(el('span', { text: r.ok + '/' + need() + '회 성공' }));
+    b = [d, el('button', { cls: 'go', id: 'main', on: function () { R ? stop() : listen(); } }, mic(), el('span', { id: 'mt', text: T.acc ? '이어서 읽기' : s === 3 ? '눌러서 말하기' : '눌러서 읽기' }))];
+  }
+  page(T.title, '문장 ' + (T.i + 1) + ' / ' + T.list.length, el('button', { text: '나가기', on: function () { if (R) stop(true); keep(); home(); } }), body, b);
+}
+function end() {
+  hush(); page(T.title, T.review ? '복습을 마쳤어요' : '숙제를 다 했어요', null, [el('div', { cls: 'card' }, el('dl', {}, el('dt', { text: T.review ? '복습한 문장' : '오늘 외운 문장' }), el('dd', { text: T.done + '개' }), el('dt', { text: '한 번에 말한 문장' }), el('dd', { text: T.once + '개' }), el('dt', { text: '걸린 시간' }), el('dd', { text: Math.max(1, Math.round(T.sec / 60)) + '분' }))),
+    T.hard.length ? el('div', { cls: 'card' }, el('h2', { text: '곧 다시 볼 문장' }), T.hard.slice(0, 6).map(function (t) { return el('p', { lang: 'en', text: t }); })) : null, el('p', { cls: 'sub', id: 'sv', text: '저장하고 있어요. 잠깐 기다려 주세요.' })], [el('button', { cls: 'go', text: '처음으로', on: home })]);
+  var v = view, tell = function (t) { if (view === v) document.getElementById('sv').textContent = t; };
+  flush().then(function () { tell('선생님 화면에 전달됐어요.'); }, function () { tell('아직 전달되지 않았어요. 인터넷을 확인하고 "처음으로"를 눌러 주세요.'); });
+}
+
+/* ---------- 음성인식 ---------- */
+var R = null, ERR = {
+  'not-allowed': ['마이크가 허용되지 않았어요', '마이크를 써도 되냐고 물으면 "허용"을 눌러 주세요.'],
+  'service-not-allowed': ['여기서는 음성인식이 막혀 있어요', ios ? '아이폰 설정에서 Siri 또는 받아쓰기를 켜고, 사파리에서 열어 주세요.' : '크롬에서 열어 주세요.'],
+  'audio-capture': ['마이크를 찾지 못했어요', '다른 앱이 마이크를 쓰고 있는지 확인해 주세요.'], 'network': ['인터넷 연결 문제예요', '연결을 확인하고 다시 눌러 주세요.'],
+  'no-speech': ['소리가 들리지 않았어요', '버튼을 누른 뒤 조금 더 크게 읽어 주세요.'], 'stuck': ['음성인식이 반응하지 않아요', '다시 눌러 주세요. 계속 그러면 ' + good + '에서 열어 주세요.']
+};
+function fail(c) { var e = ERR[c] || ['음성인식에 문제가 생겼어요', '다시 눌러 주세요.']; T.res = { title: e[0], lines: [e[1], '틀린 것으로 세지 않아요.'] }; draw(); }
+function stop(drop) {
+  if (!R) return; var r = R; if (drop) { r.drop = true; r.done(); }
+  try { drop ? r.rec.abort() : r.rec.stop(); } catch (e) {}
+  if (!drop) { clearTimeout(r.hard); r.hard = setTimeout(function () { r.done(); }, 2500); }
+}
+function listen() {
+  if (!SR) return fail('service-not-allowed');
+  unlock(); hush(); if (T.look) T.look = false; T.res = null; draw();
+  var rec = new SR(), r = R = { rec: rec, alts: [], err: null, began: false }, over = false, soft = now().soft, memo = T.step === 3;
+  var label = function (t) { var m = document.getElementById('mt'); if (m) m.textContent = t; };
+  rec.lang = 'en-US'; rec.interimResults = true; rec.maxAlternatives = 5; rec.continuous = false;
+  r.done = function () {
+    if (over) return; over = true; clearTimeout(r.wake); clearTimeout(r.quiet); clearTimeout(r.hard); if (R === r) R = null; if (r.drop) return;
+    if (r.alts.length) result(r.alts, soft); else fail(r.err && r.err !== 'aborted' ? r.err : r.began ? 'no-speech' : 'stuck');
+  };
+  rec.onstart = rec.onaudiostart = function () { r.began = true; };
+  rec.onresult = function (e) {
+    if (over) return; var top = '', a = [], i;
+    for (i = 0; i < e.results.length; i++) top += ' ' + e.results[i][0].transcript;
+    a.push(top.trim()); if (e.results.length === 1) for (i = 1; i < e.results[0].length; i++) a.push(e.results[0][i].transcript.trim());
+    a = a.filter(Boolean); if (!a.length) return; r.alts = a; label(memo ? '듣고 있어요 · 끝내기' : a[0]);
+    if (JUDGE.check(T.x.say, all([a[0]]), T.x.free, [], memo).dist === 0) return stop();
+    clearTimeout(r.quiet); r.quiet = setTimeout(function () { stop(); }, 2200);
+  };
+  rec.onerror = function (e) { r.err = e.error; }; rec.onend = function () { r.done(); };
+  r.wake = setTimeout(function () { if (!r.began && !r.alts.length && !r.err) { r.err = 'stuck'; try { rec.abort(); } catch (e) {} r.done(); } }, 20000);
+  r.hard = setTimeout(function () { stop(); }, 30000);
+  try { rec.start(); document.getElementById('main').classList.add('on'); label('듣고 있어요 · 끝내기'); } catch (e) { r.err = 'stuck'; r.done(); }
+}
+function all(a) { return T.acc ? a.map(function (t) { return T.acc + ' ' + t; }).concat(a) : a; }
+function result(alts, soft) {
+  var memo = T.step === 3, c = JUDGE.check(T.x.say, all(alts), T.x.free, soft, memo), at = place(T.x, c.k), hidden = memo || (T.step === 2 && now().miss < 2);
+  if (!c.ok && c.cut) {   /* 앞부분은 맞고 뒤가 남음: 이어서 읽으면 됩니다 */
+    if (c.cut > T.cut) { T.acc = c.heard; T.cut = c.cut; }
+    T.res = { good: 1, title: '여기까지 잘했어요', lines: ['들린 말: ' + T.acc, '이어서 끝까지 ' + (memo ? '말해' : '읽어') + ' 주세요.'], okay: at.slice(0, T.cut) }; return draw();
+  }
+  T.acc = ''; T.cut = 0; T.part.tries.push(c.heard); if (T.part.tries.length > 40) T.part.tries.shift(); keep();
+  var r = now();
+  if (c.ok) { ding(); if (r.ok >= need()) return finish(false); T.res = { good: 1, title: '잘 읽었어요', lines: [need() - r.ok === 1 ? '한 번만 더 하면 돼요.' : (need() - r.ok) + '번 더 하면 돼요.'] }; return draw(); }
+  var stuck = c.bad.some(function (b) { return r.stuck[b.w] >= 2; });
+  T.res = { title: stuck ? '이 단어를 다시 들어 보세요' : '한 번 더 ' + (memo ? '말해' : '읽어') + ' 주세요', bad: c.bad.map(function (b) { return at[b.w]; }), lines: ['들린 말: ' + c.heard, stuck ? '다음부터는 비슷하게만 들려도 맞게 해 줄게요.' : '앱이 잘못 들었을 수도 있어요.'] };
+  if (memo && r.miss % 3 === 0) { T.shown = 1; T.res.title = '괜찮아요. 다시 보고 해 봐요'; }
+  draw(); if (stuck && !hidden) play(T.x, 1);
+}
+document.addEventListener('visibilitychange', function () {
+  if (!T || !T.part) return;
+  if (document.hidden) { if (R) { stop(true); draw(); } T.part.sec += Math.min(180, (Date.now() - T.on) / 1000); T.on = Date.now(); } else T.on = Date.now();
+});
+device ? login() : join();
+</script>
+</body>
+</html>
