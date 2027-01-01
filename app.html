@@ -228,7 +228,7 @@ const store = {
 const MSG = {
   pin:'PIN이 맞지 않습니다. 다시 눌러 주세요.', locked:'여러 번 틀려서 10분 동안 잠겼습니다. 선생님께 말씀해 주세요.',
   noPin:'아직 PIN이 없습니다. 선생님께 받아 주세요.', code:'코드가 맞지 않거나 시간이 지났습니다.',
-  pinFormat:'PIN은 숫자 6자리로 정해 주세요.', name:'태블릿 이름을 적어 주세요.', why:'변경 사유를 적어 주세요.', reason:'숙제를 못 낸 까닭을 적어 주세요.',
+  pinFormat:'PIN은 숫자 6자리로 정해 주세요.', pin4:'PIN은 숫자 4자리로 정해 주세요.', pinEasy:'1111이나 1234처럼 쉬운 번호는 쓸 수 없습니다.', name:'태블릿 이름을 적어 주세요.', why:'변경 사유를 적어 주세요.', reason:'숙제를 못 낸 까닭을 적어 주세요.',
   value:'입력한 값을 다시 확인해 주세요.', self:'지금 쓰고 있는 기기는 해제할 수 없습니다.', busy:'잠시 후 다시 눌러 주세요.',
   forbidden:'볼 수 없는 화면입니다.', step:'화면을 새로 불러왔습니다. 이어서 하세요.', early:'아직 영상이 끝나지 않았어요. 끝까지 봐 주세요.', network:'연결되지 않았습니다. 인터넷을 확인해 주세요.', server:'처리하지 못했습니다. 다시 눌러 주세요.'
 };
@@ -1287,13 +1287,15 @@ function studentsView(d, note) {
     const ct = el('input', {value:s.clinicTime, maxLength:60, placeholder:'예: 금 17:00~18:00'});
     const b2 = btn('클리닉 저장', null, true); b2.onclick = run(b2, 'setStudent', () => ({id:s.id, clinic:cl.value, clinicTime:ct.value}));
     const b3 = btn(s.hasPin ? '새 PIN 발급' : 'PIN 발급'); b3.onclick = run(b3, 'issuePins', () => ({ids:[s.id]}), pinsView);
+    const np = el('input', {inputMode:'numeric', maxLength:4, autocomplete:'off', placeholder:'숫자 4자리'});
+    const b5 = btn('PIN 저장', null, true); b5.onclick = run(b5, 'setPin', () => ({id:s.id, pin:np.value.trim()}), null, s.name + ' PIN을 저장했습니다. 번호는 다시 볼 수 없으니 적어 두세요.');
     const b4 = btn('잠금 풀기'); b4.onclick = run(b4, 'unlock', () => ({id:s.id}), null, '잠금을 풀었습니다.');
     right.append(
       el('div', {className:'box'}, el('h3', {textContent:s.name + ' · ' + s.time}),
         el('div', {className:'lv'}, Object.entries(s.levels).map(([k, v]) => el('div', {}, el('b', {textContent:k === '독해' ? v : 'Level ' + v}), el('span', {textContent:k})))), err),
       el('div', {className:'box'}, el('h3', {textContent:'수준 바꾸기'}), el('div', {className:'f'}, el('label', {}, '영역', area), el('label', {}, '바꿀 수준', to), el('label', {className:'w'}, '변경 사유', why)), b1),
       el('div', {className:'box'}, el('h3', {textContent:'클리닉'}), el('div', {className:'f'}, el('label', {}, '방식', cl), el('label', {}, '요일과 시간', ct)), b2),
-      el('div', {className:'box'}, el('h3', {textContent:'PIN'}), el('div', {className:'bar'}, b3, s.locked ? b4 : null)));
+      el('div', {className:'box'}, el('h3', {textContent:'PIN'}), el('div', {className:'f'}, el('label', {}, '직접 정하기', np)), el('div', {className:'bar'}, b5, b3, s.locked ? b4 : null)));
     if (s.history.length) right.append(el('div', {className:'box scroll'}, el('h3', {textContent:'수준 변경 기록'}), el('table', {}, el('tr', {}, ['날짜','영역','변경','사유'].map(t => el('th', {textContent:t}))),
       s.history.map(h => el('tr', {}, [h.at.slice(0, 10), h.area, h.from + ' → ' + h.to, h.why].map(t => el('td', {textContent:t})))))));
   }
