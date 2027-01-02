@@ -128,7 +128,7 @@ th,td{padding:9px 8px;border-bottom:1px solid var(--line)}
 .opt button,.chip{background:#fff;border:2px solid var(--line);border-radius:12px;padding:12px 18px;min-height:60px;font-size:19px}
 .opt button:disabled{opacity:1}.opt button.r{background:var(--soft);border-color:var(--green)}.opt button.x{border-color:var(--warn);color:var(--warn)}
 .chips{display:flex;flex-wrap:wrap;gap:10px;min-height:64px}.drop{border-bottom:2px solid var(--green);padding-bottom:10px;margin:12px 0 16px}
-.movie{display:block;width:100%;max-width:calc((100vh - 250px)*16/9);min-width:min(100%,480px);aspect-ratio:16/9;margin:14px auto 0;border:0;border-radius:12px;background:#000}.newwin{margin:20px 0 0 auto;color:var(--sub);font-size:16px}
+.movie{display:block;width:100%;max-width:calc((100vh - 250px)*16/9);min-width:min(100%,480px);aspect-ratio:16/9;margin:14px auto 0;border:0;border-radius:12px;background:#000}.watch{padding:12px}.watch .movie{max-width:calc((100vh - 310px)*16/9);margin:0 auto}.newwin{margin:20px 0 0 auto;color:var(--sub);font-size:16px}
 .msg{min-height:28px;margin-top:14px;font-weight:700;color:var(--ink)!important}
 .full{background:var(--tint);border-radius:12px;padding:16px 18px;font-size:25px;font-weight:700;line-height:1.4}
 
@@ -292,7 +292,7 @@ function go(name, first, a) {
   open(name, a);
 }
 function open(name, a) {
-  if (young() && !['home', 'soon', 'lectures', 'voca', 'answers'].includes(name)) name = 'home';
+  if (young() && !['home', 'soon', 'lectures', 'voca', 'answers', 'watch'].includes(name)) name = 'home';
   page = name; arg = a; turn++; Sound.stop();
   for (const b of $('tabs').querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.p === name);
   scrollTo(0, 0);
@@ -347,7 +347,7 @@ function deviceView() {
 }
 
 /** 앱을 고치면 APP_VER과 ver.txt, index.html의 숫자를 함께 올립니다. 로그인 전 화면에서 숫자가 다르면 새 화면을 받습니다. */
-const APP_VER = '4';
+const APP_VER = '5';
 async function fresh() {
   try {
     const r = await fetch('ver.txt', {cache:'no-store'}), v = r.ok ? (await r.text()).trim() : '';
@@ -704,11 +704,12 @@ function film(url, b) {
   v.onloadedmetadata = () => say2('길이 읽음'); v.oncanplay = () => say2('재생 준비됨'); v.onplay = () => { say2('재생 누름'); watch(); };
   v.onerror = () => { say2(state()); note.textContent = '영상을 열지 못했습니다. 선생님께 이 화면을 보여 주세요.'; };
   v.ontimeupdate = () => { if (v.currentTime > 2) { v.ontimeupdate = null; clearTimeout(timer); if (silent) { say2('소리 없이는 나옴'); note.textContent = '소리에 문제가 있어 소리 없이 틉니다. 선생님께 이 화면을 보여 주세요.'; } else info.textContent = ''; } };
+  v.addEventListener('timeupdate', () => { seen = Date.now(); });   // 보는 동안에는 자동 로그아웃하지 않습니다
   const load = () => { began = Date.now(); log.length = 0; note.replaceChildren('영상을 준비하고 있습니다. 잠시만 기다리세요.'); say2('받는 중');
     Film.get(url).then(src => { say2('받음'); v.src = src; note.textContent = ''; v.play().catch(e => say2('▶ 눌러야 함 ' + e.name)); },
       e => { say2('받기 실패 ' + (e && (e.name + ' ' + e.message) || '').slice(0, 80)); note.replaceChildren('영상을 불러오지 못했습니다. ', el('button', {className:'link', textContent:'다시 불러오기', onclick:load})); }); };
   load();
-  return [v, note, el('div', {className:'bar'}, b), info];
+  return [v, note, b ? el('div', {className:'bar'}, b) : null, info];
 }
 function player(url, b) {
   if (lockedOf(url)) return film(url, b);
@@ -1317,6 +1318,14 @@ function sheetTest(d, groups, total, key) {
 }
 
 /* ---------- 강의 ---------- */
+const lecPick = {};
+/** 잠가서 올린 강의를 앱 안에서 봅니다. */
+PAGES.watch = a => {
+  const l = lib && Array.isArray(a) && lib.lectures[a[1]];
+  if (!l || !lockedOf(l.url)) return go(Array.isArray(a) && LIB[a[0]] ? 'lectures' : 'home', true, Array.isArray(a) ? a[0] : null);
+  draw(el('div', {className:'top'}, el('button', {className:'btn', onclick:() => go('lectures', false, a[0])}, svg('back'), '강의 목록'),
+    el('div', {style:'flex:1'}, el('h2', {textContent:l.title}), el('p', {textContent:l.chapter}))), el('div', {className:'box watch'}, film(l.url, null)));
+};
 PAGES.lectures = async name => {
   const mine = turn, m = LIB[name];
   if (!m) return go('home', true);
@@ -1328,18 +1337,19 @@ PAGES.lectures = async name => {
   }
   const books = lib.books.filter(b => b.menu === name).map(b => ({name:b.name, ch:[...new Set(lib.lectures.filter(l => l.book === b.name).map(l => l.chapter))].sort(order)}));
   const firstBook = books.find(b => b.ch.length);
-  let picked = firstBook && {book:firstBook.name, ch:firstBook.ch[0]};
+  const was = lecPick[name], keep = was && books.some(b => b.name === was.book && b.ch.includes(was.ch));   // 영상을 보고 돌아오면 보던 곳을 그대로 엽니다
+  let picked = keep ? was : firstBook && {book:firstBook.name, ch:firstBook.ch[0]};
   const body = el('div', {className:'cols'});
   const show = () => {
     const nav = el('div', {className:'nav'}, books.map(b => el('section', {}, el('h3', {textContent:b.name}),
       b.ch.length ? b.ch.map(c => {
-        const x = el('button', {className:'pick', onclick:() => { picked = {book:b.name, ch:c}; show(); innerWidth < 800 ? body.lastChild.scrollIntoView() : scrollTo(0, 0); }},
+        const x = el('button', {className:'pick', onclick:() => { picked = lecPick[name] = {book:b.name, ch:c}; show(); innerWidth < 800 ? body.lastChild.scrollIntoView() : scrollTo(0, 0); }},
           el('span', {textContent:c}), el('i', {textContent:lib.lectures.filter(l => l.book === b.name && l.chapter === c).length + '강'}));
         x.setAttribute('aria-current', picked.book === b.name && picked.ch === c); return x;
       }) : el('p', {textContent:'등록된 강의가 없습니다.'}))));
     const list = el('div', {className:'list'}, picked ? [el('h3', {textContent:picked.ch}), el('ul', {},
       lib.lectures.filter(l => l.book === picked.book && l.chapter === picked.ch).sort((a, b) => order(a.range, b.range)).map(l => el('li', {},
-        el('a', {className:'row', href:l.url, target:'_blank', rel:'noopener'}, svg('play'),
+        el(...(lockedOf(l.url) ? ['button', {className:'row', style:'text-align:left;font:inherit', onclick:() => { lecPick[name] = picked; go('watch', false, [name, lib.lectures.indexOf(l)]); }}] : ['a', {className:'row', href:l.url, target:'_blank', rel:'noopener'}]), svg('play'),
           el('div', {}, l.range ? el('small', {textContent:m.range + ' ' + l.range}) : null, el('b', {textContent:l.title})), l.time ? el('time', {textContent:l.time}) : null),
         l.material ? el('a', {className:'mat', href:l.material, target:'_blank', rel:'noopener'}, svg('file'), '학습 자료') : null)))]
       : el('div', {className:'box note', textContent:'강의가 등록되면 이곳에 표시됩니다.'}));
