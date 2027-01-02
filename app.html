@@ -346,8 +346,19 @@ function deviceView() {
     el('button', {className:'link', textContent:'관리자 PIN을 잊었어요', onclick:claimView}));
 }
 
+/** 앱을 고치면 APP_VER과 ver.txt, index.html의 숫자를 함께 올립니다. 로그인 전 화면에서 숫자가 다르면 새 화면을 받습니다. */
+const APP_VER = '3';
+async function fresh() {
+  try {
+    const r = await fetch('ver.txt', {cache:'no-store'}), v = r.ok ? (await r.text()).trim() : '';
+    if (!/^\d+$/.test(v) || v === APP_VER || me || sessionStorage.getItem('rt_fresh') === v) return;
+    sessionStorage.setItem('rt_fresh', v); location.replace('app.html?v=' + v);
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !me) fresh(); });
+
 function loginView() {
-  turn++;
+  turn++; fresh();
   const classes = [...new Set(roster.map(r => r.cls))].sort((a, b) => (a === '연습') - (b === '연습'));
   if (!classes.includes(cls)) cls = classes[0] || '';
   const left = el('div', {className:'nav'}, el('h3', {textContent:'반을 고르세요'}), classes.map(c => {
@@ -357,7 +368,7 @@ function loginView() {
     helper ? el('div', {}, el('button', {className:'link', textContent:'보조 선생님 로그인', onclick:() => pad('보조 선생님', 6, pin => call('helperLogin', {pin}))})) : null);
   const right = el('div', {}, el('h3', {className:'sec', textContent:'이름을 고르세요'}), el('div', {className:'names'},
     roster.filter(r => r.cls === cls).map(r => el('button', {className:'pick', textContent:r.name, onclick:() => pad(r.name, 4, pin => call('studentLogin', {id:r.id, pin}))}))));
-  draw(el('div', {className:'login'}, left, right));
+  draw(el('div', {className:'login'}, left, right), el('p', {className:'sub', style:'text-align:right;font-size:14px', textContent:'버전 ' + APP_VER}));
 }
 
 function pad(name, len, send) {
@@ -679,11 +690,25 @@ const Film = { url:'', got:null, src:'',
     } catch (e) { if (box) await box.delete(path).catch(() => {}); throw e; }
   }};
 function film(url, b) {
-  const v = el('video', {className:'vid movie', controls:true, playsInline:true}), note = el('p', {className:'sub', textContent:'영상을 준비하고 있습니다. 잠시만 기다리세요.'});
+  const v = el('video', {className:'vid movie', controls:true, playsInline:true, preload:'auto'}), note = el('p', {className:'sub'}), info = el('p', {className:'sub', style:'font-size:14px'});
   v.setAttribute('controlslist', 'nodownload noremoteplayback'); v.disablePictureInPicture = true; v.oncontextmenu = e => e.preventDefault();
-  const load = () => { note.replaceChildren('영상을 준비하고 있습니다. 잠시만 기다리세요.'); Film.get(url).then(src => { v.src = src; note.textContent = ''; v.play().catch(() => {}); }, () => note.replaceChildren('영상을 불러오지 못했습니다. ', el('button', {className:'link', textContent:'다시 불러오기', onclick:load}))); };
+  /* 어디에서 멈췄는지 화면 아래에 작은 글자로 남깁니다. 사진 한 장으로 까닭을 알 수 있게 합니다. */
+  const log = []; let began = Date.now(), timer = 0, silent = false;
+  const say2 = x => { log.push(Math.round((Date.now() - began) / 100) / 10 + '초 ' + x); info.textContent = '확인용 ' + APP_VER + ' · ' + log.slice(-7).join(' · '); };
+  const state = () => '준비 ' + v.readyState + ' 전송 ' + v.networkState + ' 위치 ' + v.currentTime.toFixed(1) + (v.error ? ' 오류 ' + v.error.code + ' ' + (v.error.message || '').slice(0, 80) : '');
+  const watch = () => { clearTimeout(timer); const at = v.currentTime; timer = setTimeout(() => {
+    if (!v.isConnected || v.paused || v.currentTime > at) return;
+    say2('멈춤(' + state() + ')');
+    if (!silent) { silent = true; say2('소리 끄고 다시'); v.muted = true; const t = v.currentTime; v.load(); v.currentTime = t; v.play().catch(e => say2('재생 거절 ' + e.name)); watch(); }
+  }, 8000); };
+  v.onloadedmetadata = () => say2('길이 읽음'); v.oncanplay = () => say2('재생 준비됨'); v.onplay = () => { say2('재생 누름'); watch(); };
+  v.onerror = () => { say2(state()); note.textContent = '영상을 열지 못했습니다. 선생님께 이 화면을 보여 주세요.'; };
+  v.ontimeupdate = () => { if (v.currentTime > 2) { v.ontimeupdate = null; clearTimeout(timer); if (silent) { say2('소리 없이는 나옴'); note.textContent = '소리에 문제가 있어 소리 없이 틉니다. 선생님께 이 화면을 보여 주세요.'; } else info.textContent = ''; } };
+  const load = () => { began = Date.now(); log.length = 0; note.replaceChildren('영상을 준비하고 있습니다. 잠시만 기다리세요.'); say2('받는 중');
+    Film.get(url).then(src => { say2('받음'); v.src = src; note.textContent = ''; v.play().catch(e => say2('▶ 눌러야 함 ' + e.name)); },
+      e => { say2('받기 실패 ' + (e && (e.name + ' ' + e.message) || '').slice(0, 80)); note.replaceChildren('영상을 불러오지 못했습니다. ', el('button', {className:'link', textContent:'다시 불러오기', onclick:load})); }); };
   load();
-  return [v, note, el('div', {className:'bar'}, b)];
+  return [v, note, el('div', {className:'bar'}, b), info];
 }
 function player(url, b) {
   if (lockedOf(url)) return film(url, b);
