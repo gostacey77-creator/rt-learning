@@ -128,6 +128,7 @@ th,td{padding:9px 8px;border-bottom:1px solid var(--line)}
 .opt button,.chip{background:#fff;border:2px solid var(--line);border-radius:12px;padding:12px 18px;min-height:60px;font-size:19px}
 .opt button:disabled{opacity:1}.opt button.r{background:var(--soft);border-color:var(--green)}.opt button.x{border-color:var(--warn);color:var(--warn)}
 .chips{display:flex;flex-wrap:wrap;gap:10px;min-height:64px}.drop{border-bottom:2px solid var(--green);padding-bottom:10px;margin:12px 0 16px}
+.movie{display:block;width:100%;max-width:calc((100vh - 250px)*16/9);min-width:min(100%,480px);aspect-ratio:16/9;margin:14px auto 0;border:0;border-radius:12px;background:#000}.newwin{margin:20px 0 0 auto;color:var(--sub);font-size:16px}
 .msg{min-height:28px;margin-top:14px;font-weight:700;color:var(--ink)!important}
 .full{background:var(--tint);border-radius:12px;padding:16px 18px;font-size:25px;font-weight:700;line-height:1.4}
 
@@ -650,17 +651,62 @@ function doneNote(v) {
     el('p', {className:'sub', textContent:'다음 숙제'}), hwText(v.next).map(t => el('div', {className:'li', textContent:t})), el('p', {textContent:'시간이 끝나면 여기서 멈춰도 됩니다. 다음 시간에 이어서 합니다.'}));
 }
 
+/** 구글 드라이브 영상은 화면 안에서 바로 틉니다. 다른 주소의 영상은 전처럼 새 창에서 엽니다. */
+const driveId = url => (/^https:\/\/drive\.google\.com\/(?:file\/d\/|(?:open|uc)\?(?:[^#]*&)?id=)([\w-]{10,})/.exec(url || '') || [])[1] || '';
+/** 드라이브 주소 뒤에 #v=이름&k=열쇠 가 붙어 있으면, 앱 옆에 잠가서 올린 영상(v/이름.bin)을 화면 안에서 직접 틉니다.
+    열쇠는 로그인한 뒤에만 서버가 주소와 함께 보냅니다. */
+const lockedOf = url => { const m = /#v=([\w-]+)&k=([\w-]{43})$/.exec(url || ''); return m && [m[0], 'v/' + m[1] + '.bin', m[2]]; };
+const Film = { url:'', got:null, src:'',
+  get(url) {
+    if (this.url === url && this.got) return this.got;
+    if (this.src) URL.revokeObjectURL(this.src);
+    this.url = url; this.src = '';
+    const got = this.got = this.load(lockedOf(url)).then(src => { if (this.got === got) this.src = src; else URL.revokeObjectURL(src); return src; });
+    got.catch(() => { if (this.got === got) this.got = null; });   // 실패하면 다음에 다시 받습니다
+    return got;
+  },
+  async load([, path, key]) {
+    const box = window.caches ? await caches.open('film').catch(() => null) : null;
+    let res = box && await box.match(path).catch(() => null);
+    if (!res) {
+      res = await fetch(path); if (!res.ok) throw new Error('film');
+      if (box) { const old = await box.keys().catch(() => []); for (const k of old.slice(0, Math.max(0, old.length - 2))) await box.delete(k); await box.put(path, res.clone()).catch(() => {}); }
+    }
+    const raw = new Uint8Array(await res.arrayBuffer()), bytes = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/') + '='), c => c.charCodeAt(0));
+    try {
+      const k = await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['decrypt']);
+      return URL.createObjectURL(new Blob([await crypto.subtle.decrypt({name:'AES-GCM', iv:raw.subarray(0, 12)}, k, raw.subarray(12))], {type:'video/mp4'}));
+    } catch (e) { if (box) await box.delete(path).catch(() => {}); throw e; }
+  }};
+function film(url, b) {
+  const v = el('video', {className:'vid movie', controls:true, playsInline:true}), note = el('p', {className:'sub', textContent:'영상을 준비하고 있습니다. 잠시만 기다리세요.'});
+  v.setAttribute('controlslist', 'nodownload noremoteplayback'); v.disablePictureInPicture = true; v.oncontextmenu = e => e.preventDefault();
+  const load = () => { note.replaceChildren('영상을 준비하고 있습니다. 잠시만 기다리세요.'); Film.get(url).then(src => { v.src = src; note.textContent = ''; v.play().catch(() => {}); }, () => note.replaceChildren('영상을 불러오지 못했습니다. ', el('button', {className:'link', textContent:'다시 불러오기', onclick:load}))); };
+  load();
+  return [v, note, el('div', {className:'bar'}, b)];
+}
+function player(url, b) {
+  if (lockedOf(url)) return film(url, b);
+  const id = driveId(url), key = (/[?&]resourcekey=([\w-]+)/.exec(url) || [])[1];
+  if (!id) return [el('p', {textContent:'영상은 새 창에서 열립니다. 다 보고 이 화면으로 돌아와 「다 봤어요」를 누르세요.'}),
+    el('div', {className:'bar vid', style:'justify-content:flex-start'}, el('a', {className:'btn', style:'color:inherit;text-decoration:none', href:url, target:'_blank', rel:'noopener'}, svg('play'), '영상 열기'), b)];
+  const f = el('iframe', {className:'vid movie', title:'수업 영상', allow:'autoplay; fullscreen; encrypted-media'});
+  f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-presentation');   // 영상에서 다른 창이나 로그인 화면으로 나가지 않게 합니다
+  f.src = 'https://drive.google.com/file/d/' + id + '/preview' + (key ? '?resourcekey=' + key : '');
+  return [f, el('div', {className:'bar'}, b, el('a', {className:'newwin', href:url, target:'_blank', rel:'noopener', textContent:'영상이 안 나오면 새 창으로 열기'}))];
+}
+const inApp = url => !!(lockedOf(url) || driveId(url));
 function videoView(v) {
   const u = v.unit, ask = u.ask ? el('p', {className:'ask'}, el('small', {textContent:'영상 보기 전에'}), u.ask) : null;
   if (!u.video) return task('video', el('h2', {textContent:unitName(u) + ' · P 파트'}), ask, el('p', {style:'margin-top:14px', textContent:'노트에 내 생각을 먼저 쓰세요. 이 유닛은 아직 영상이 없으니 선생님 설명을 듣습니다.'}), goBtn('노트 빈칸 채우기', 'next', {from:'video', unit:u.no}), msg(), doneNote(v));
+  if (lockedOf(u.video)) Film.get(u.video).catch(() => {});   // 누르기 전에 미리 받아 둡니다
   const again = v.fail > 0 && u.left === 0;
   const openVideo = goBtn('영상 보기', 'startVideo', {}), start = openVideo.onclick;
-  openVideo.onclick = e => { el('a', {href:u.video, target:'_blank', rel:'noopener'}).click(); return start(e); };
-  if (!u.started && !again) return task('video', el('h2', {textContent:unitName(u) + ' · P 파트'}), ask, el('p', {style:'margin-top:14px', textContent:(ask ? '노트에 내 생각을 먼저 쓰세요. ' : '') + '이어폰을 끼고 영상을 끝까지 봅니다. 영상은 새 창에서 열립니다. 노트 빈칸은 영상을 다 본 다음에 채웁니다.'}), openVideo, msg(), doneNote(v));
+  openVideo.onclick = e => { if (!inApp(u.video)) el('a', {href:u.video, target:'_blank', rel:'noopener'}).click(); return start(e); };
+  if (!u.started && !again) return task('video', el('h2', {textContent:unitName(u) + ' · P 파트'}), ask, el('p', {style:'margin-top:14px', textContent:(ask ? '노트에 내 생각을 먼저 쓰세요. ' : '') + '이어폰을 끼고 영상을 끝까지 봅니다. ' + (inApp(u.video) ? '' : '영상은 새 창에서 열립니다. ') + '노트 빈칸은 영상을 다 본 다음에 채웁니다.'}), openVideo, msg(), doneNote(v));
   const b = goBtn('다 봤어요', 'next', {from:'video', unit:u.no}), note = msg();
   task('video', el('h2', {textContent:unitName(u)}), el('p', {textContent:again ? '영상을 다시 보고 문제를 풀어 보세요.' : '영상을 잘 들으세요. 멈춤 신호가 나오면 영상을 멈추고 풉니다. 빈칸은 다 본 다음에 채웁니다.'}),
-    el('p', {textContent:'영상은 새 창에서 열립니다. 다 보고 이 화면으로 돌아와 「다 봤어요」를 누르세요.'}),
-    el('div', {className:'bar vid', style:'justify-content:flex-start'}, el('a', {className:'btn', style:'color:inherit;text-decoration:none', href:u.video, target:'_blank', rel:'noopener'}, svg('play'), '영상 열기'), b), note);
+    player(u.video, b), note);
   watching(b, note, u.left);
 }
 
@@ -681,12 +727,12 @@ function watching(b, note, secs) {
 function otView(v) {
   const o = v.ot, title = el('h2', {textContent:'OT · 수업 방법 배우기'}), what = el('p', {textContent:'앱 사용법과 문장 성분 표시하는 방법을 배웁니다.'});
   if (!o.video) return task('ot', title, what, el('p', {textContent:'선생님 설명을 잘 들으세요. 설명이 끝나면 버튼을 누르세요.'}), goBtn('OT를 마쳤어요', 'next', {from:'ot'}), msg());
+  if (lockedOf(o.video)) Film.get(o.video).catch(() => {});
   const go1 = goBtn('영상 보기', 'startVideo', {}), start = go1.onclick;
-  go1.onclick = e => { el('a', {href:o.video, target:'_blank', rel:'noopener'}).click(); return start(e); };
-  if (!o.started) return task('ot', title, what, el('p', {textContent:'이어폰을 끼고 영상을 끝까지 봅니다. 영상은 새 창에서 열립니다.'}), go1, msg());
+  go1.onclick = e => { if (!inApp(o.video)) el('a', {href:o.video, target:'_blank', rel:'noopener'}).click(); return start(e); };
+  if (!o.started) return task('ot', title, what, el('p', {textContent:'이어폰을 끼고 영상을 끝까지 봅니다.' + (inApp(o.video) ? '' : ' 영상은 새 창에서 열립니다.')}), go1, msg());
   const b = goBtn('다 봤어요', 'next', {from:'ot'}), note = msg();
-  task('ot', title, el('p', {textContent:'영상은 새 창에서 열립니다. 다 보고 이 화면으로 돌아와 「다 봤어요」를 누르세요.'}),
-    el('div', {className:'bar vid', style:'justify-content:flex-start'}, el('a', {className:'btn', style:'color:inherit;text-decoration:none', href:o.video, target:'_blank', rel:'noopener'}, svg('play'), '영상 열기'), b), note);
+  task('ot', title, player(o.video, b), note);
   watching(b, note, o.left);
 }
 
@@ -1010,7 +1056,7 @@ function callShow(c) {
   }
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});   // 영상을 크게 보고 있어도 보이게 합니다
   const b = btn('갈게요', () => { const n = c.n; $('call').remove(); call('come', {n}).catch(() => { if (callN === n) callN = ''; }); });
-  $('app').append(el('div', {id:'call', className:'call'}, el('p', {textContent:c.by + '께 지금 오세요'}, document.querySelector('.vid') ? el('small', {textContent:'영상은 멈추고 오세요'}) : null), b));
+  $('app').append(el('div', {id:'call', className:'call'}, el('p', {textContent:c.by + '께 지금 오세요'}, document.querySelector('.vid') ? el('small', {textContent:'「갈게요」를 누르고 영상을 멈춘 뒤 오세요'}) : null), b));
   if (document.activeElement) document.activeElement.blur();
   (async () => { for (let i = 0; i < 3 && callN === c.n && $('call'); i++) { ring(); await sleep(6000); } })();
 }
