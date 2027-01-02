@@ -292,7 +292,7 @@ function go(name, first, a) {
   open(name, a);
 }
 function open(name, a) {
-  if (young() && !['home', 'soon', 'lectures', 'voca'].includes(name)) name = 'home';
+  if (young() && !['home', 'soon', 'lectures', 'voca', 'answers'].includes(name)) name = 'home';
   page = name; arg = a; turn++; Sound.stop();
   for (const b of $('tabs').querySelectorAll('button')) b.setAttribute('aria-current', b.dataset.p === name);
   scrollTo(0, 0);
@@ -347,7 +347,7 @@ function deviceView() {
 }
 
 /** 앱을 고치면 APP_VER과 ver.txt, index.html의 숫자를 함께 올립니다. 로그인 전 화면에서 숫자가 다르면 새 화면을 받습니다. */
-const APP_VER = '3';
+const APP_VER = '4';
 async function fresh() {
   try {
     const r = await fetch('ver.txt', {cache:'no-store'}), v = r.ok ? (await r.text()).trim() : '';
@@ -409,9 +409,9 @@ const HOME = [
   ['ONLINE LECTURE LIBRARY', [['Sentence Structure', '천일문 구문 분석', 'sentence', 'lectures'], ['Answer Desk', '채점 데스크', 'file', 'answers'],
     ['Exam Preparation', '내신 및 모의고사', 'exam', 'lectures'], ['Reading', '수준별 독해', 'book', 'reading']]]
 ];
-/** 초등정독반은 단어시험과 영자신문만 봅니다. */
+/** 초등정독반은 단어시험, 채점 데스크, 영자신문만 봅니다. */
 const young = () => me && me.role === 'student' && me.cls.startsWith('초등');
-const HOME_YOUNG = [['SELF-STUDY', [['Vocabulary', '단어시험', 'voca', 'voca'], ['English Newspaper', '영자신문', 'news', 'lectures']]]];
+const HOME_YOUNG = [['SELF-STUDY', [['Vocabulary', '단어시험', 'voca', 'voca'], ['Answer Desk', '채점 데스크', 'file', 'answers'], ['English Newspaper', '영자신문', 'news', 'lectures']]]];
 const card = (en, ko, icon, onclick, mine) => el('button', {className:'card' + (mine ? ' mine' : ''), onclick}, svg(icon), el('div', {}, el('b', {textContent:en}), el('span', {textContent:ko})));
 const head = (title, sub, extra) => el('div', {className:'top'},
   el('button', {className:'btn', onclick:() => go('home')}, svg('back'), '메인 메뉴'), el('div', {style:'flex:1'}, el('h2', {textContent:title}), sub ? el('p', {textContent:sub}) : null), extra);
